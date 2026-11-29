@@ -404,6 +404,7 @@ body { position: relative; }
       <div class="field" style="margin-bottom: 0"><label for="e-time">Time <span class="unit" id="e-hint"></span></label><input id="e-time" type="time"></div>
       <div class="field" style="margin-bottom: 0"><button type="button" class="btn" id="e-now">Now</button></div>
     </div>
+    <p class="muted" id="e-pre" hidden style="margin: 0">This is before the induction start. Drug left from it at the start lowers the suggested rate, but the infusion is still assumed to begin at induction. The app already assumes your induction bolus brought you to target, so log only extra boluses.</p>
     <div class="msgs" id="e-err" aria-live="polite"></div>
     <div class="actions">
       <button type="button" class="btn primary" id="e-save">Save</button>
@@ -440,7 +441,7 @@ body { position: relative; }
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-info">
     <h2 id="h-info">How rates are worked out</h2>
     <p>Rates hold the target effect-site concentration once it has been reached, and are rounded to the nearest 10 mcg/kg/min.</p>
-    <p>The initial bolus is ignored, and so are any boluses given for target changes. Boluses you log are included: each one lowers the suggested rate for a few minutes, and a large one can pause it.</p>
+    <p>The initial bolus is ignored, and so are any boluses given for target changes. Boluses you log are included: each one lowers the suggested rate for a few minutes, and a large one can pause it. A bolus from before the induction start counts too: what is left of it at the start lowers the suggested rate, but the infusion is still assumed to begin at the induction start.</p>
     <p>Infusion rates you log are treated as what you actually ran, from the time logged until your next entry or until now. With none logged, the app assumes you followed the suggested rates. From now on it assumes you will move to the suggested rate, and that rate makes up for any gap between what you ran and the plan. It can go up to double the planned rate at most.</p>
     <p>Suggested rates go down over time as drug builds up in the tissues.</p>
     <p>For educational use only, not for clinical use.</p>
@@ -748,6 +749,13 @@ var TCI = (function () {
     var rate = new Array(N), act = new Array(N), src = new Array(N), ce = new Array(N), cp = new Array(N), y = [0, 0, 0, 0], bi = 0, c0 = C.targets[0].target;
     var x = [m.V1 * c0, 0, 0, c0];
     var bol = (C.boluses || []).slice().sort(function (a, b) { return a.atMs - b.atMs; });
+    // A bolus given before induction has been spreading and clearing since it was given, so carry what is left to the start.
+    // No infusion is assumed before the start, so this only changes the starting state.
+    bol.forEach(function (b) {
+      if (b.atMs >= C.startMs) return;
+      var left = TCI.mulv(TCI.discretise(m, (C.startMs - b.atMs) / 60000).Phi, [b.mg, 0, 0, 0]);
+      for (var u = 0; u < 4; u++) { y[u] += left[u]; x[u] += left[u]; }
+    });
     var inf = (C.infusions || []).filter(function (e) { return e.atMs >= C.startMs; }).sort(function (a, b) { return a.atMs - b.atMs; });
     var ii = -1, nowMs = Date.now();
     for (var k = 0; k < N; k++) {
@@ -883,7 +891,7 @@ var TCI = (function () {
     var el = elapsedMin(), tg = curTarget(), rate = round10(serAt(el)), ceNow = SER.ce[serIdx(el)];
     $('casesum').innerHTML = '<b>' + ptText(C.patient) + '</b><br><span>Started ' + dayPrefix(C.startMs) + clock(C.startMs) + ', ' + dur(el) + ' ago</span>';
     setRate(rate);
-    var hasB = (C.boluses || []).some(function (b) { return b.atMs >= C.startMs; });
+    var hasB = (C.boluses || []).length > 0;
     $('rate-sub').textContent = hasB && rate === 0 ? 'Paused while the bolus drug redistributes' : '';
     var run = SER.running;
     if (!run) $('running').textContent = 'Assuming the suggested rates have been followed. Log what you actually run if it differs.';
@@ -1155,11 +1163,11 @@ var TCI = (function () {
   function fmtRate(r) { return r === 0 ? 'Stopped' : (Math.round(r * 10) / 10) + ' mcg/kg/min'; }
   function renderLog() {
     var now = Date.now(), rows = [];
-    (C.boluses || []).forEach(function (b, i) { rows.push({ k: 'bolus', i: i, atMs: b.atMs, text: Math.round(b.mg * 10) / 10 + ' mg bolus' }); });
+    (C.boluses || []).forEach(function (b, i) { rows.push({ k: 'bolus', i: i, atMs: b.atMs, text: Math.round(b.mg * 10) / 10 + ' mg bolus' + (b.atMs < C.startMs ? ', before induction' : '') }); });
     (C.infusions || []).forEach(function (b, i) { rows.push({ k: 'infusion', i: i, atMs: b.atMs, text: fmtRate(b.rate) }); });
     rows.sort(function (a, b) { return b.atMs - a.atMs; });
     $('blist').innerHTML = rows.length ? rows.map(function (r) {
-      var ign = r.atMs < C.startMs;
+      var ign = r.k === 'infusion' && r.atMs < C.startMs;
       return '<div class="brow' + (r.k === 'infusion' ? ' inf' : '') + (ign ? ' ign' : '') + '" role="button" tabindex="0" data-k="' + r.k + '" data-i="' + r.i + '" aria-label="Edit ' + (r.k === 'bolus' ? 'bolus' : 'infusion rate') + ' at ' + clock(r.atMs) + ': ' + r.text + '">' +
         '<span class="bt">' + clock(r.atMs) + '</span><span class="bm">' + r.text + '</span><span class="bago">' + (ign ? 'before start, ignored' : dur(Math.max(0, (now - r.atMs) / 60000)) + ' ago') + '</span><span class="chev" aria-hidden="true">&#8250;</span></div>';
     }).join('') : '<p class="muted" style="margin: 0">Nothing logged yet.</p>';
@@ -1170,10 +1178,18 @@ var TCI = (function () {
     $('e-dose-f').hidden = k !== 'bolus'; $('e-rate-f').hidden = k !== 'infusion';
     $('e-title').textContent = (eSt.idx !== null ? 'Edit ' : 'Add ') + (k === 'bolus' ? 'bolus' : 'infusion rate');
     $('e-help').textContent = k === 'bolus'
-      ? 'A bolus lowers the suggested rate for a few minutes, and a large one can pause it.'
+      ? 'A bolus lowers the suggested rate for a few minutes, and a large one can pause it. You can enter one from before the induction start.'
       : 'This rate is assumed to have run until your next entry, or until now. After that the app assumes you will move to the suggested rate.';
   }
   function setHint(txt) { $('e-hint').textContent = txt; }
+  function preNote() {
+    var tv = $('e-time').value, show = false;
+    if (eSt && eSt.kind === 'bolus' && /^\d{1,2}:\d{2}$/.test(tv)) {
+      var ms = eSt.idx !== null && tv === clock(eSt.origMs) ? eSt.origMs : resolveStart(tv);
+      show = ms < C.startMs;
+    }
+    $('e-pre').hidden = !show;
+  }
   // opts: kind, idx (editing), atMs (a chosen time), rate, opener
   function openEntry(opts) {
     var editing = opts.idx !== undefined && opts.idx !== null, entry = null, now = Date.now();
@@ -1187,6 +1203,7 @@ var TCI = (function () {
     var sug = SER ? round10(serAt(elapsedMin())) : 0;
     $('e-rate').value = editing && opts.kind === 'infusion' ? entry.rate : (opts.rate !== undefined ? opts.rate : sug);
     $('e-time').value = clock(ms);
+    preNote();
     setHint(editing ? '(editing)' : opts.atMs ? '(from chart)' : '(now)');
     $('e-err').innerHTML = '';
     $('e-del').hidden = !editing; $('e-del').textContent = 'Delete'; clearTimeout(eArmed); eArmed = null; $('e-del').classList.remove('danger-armed');
@@ -1199,7 +1216,7 @@ var TCI = (function () {
   }
   $('addbolus').addEventListener('click', function (e) { lastKind = 'bolus'; openEntry({ kind: 'bolus', opener: e.currentTarget }); });
   $('addinf').addEventListener('click', function (e) { lastKind = 'infusion'; openEntry({ kind: 'infusion', opener: e.currentTarget }); });
-  $('e-type').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { lastKind = b.getAttribute('data-v'); setKind(lastKind); $('e-err').innerHTML = ''; } });
+  $('e-type').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { lastKind = b.getAttribute('data-v'); setKind(lastKind); preNote(); $('e-err').innerHTML = ''; } });
   function stepField(id, d, lo, hi, dflt) {
     var v = parseFloat($(id).value); if (!(v >= 0)) v = dflt;
     v = d > 0 ? Math.min(hi, (Math.floor(v / 10) + 1) * 10) : Math.max(lo, v % 10 === 0 ? v - 10 : Math.floor(v / 10) * 10);
@@ -1209,8 +1226,8 @@ var TCI = (function () {
   $('e-dose-dn').addEventListener('click', function () { stepField('e-dose', -1, 1, 500, 20); });
   $('e-rate-up').addEventListener('click', function () { stepField('e-rate', 1, 0, 500, 0); });
   $('e-rate-dn').addEventListener('click', function () { stepField('e-rate', -1, 0, 500, 0); });
-  $('e-time').addEventListener('input', function () { if (!eSt) return; eSt.useNow = false; setHint(eSt.idx !== null ? '(editing)' : ''); });
-  $('e-now').addEventListener('click', function () { if (!eSt) return; $('e-time').value = clock(Date.now()); eSt.useNow = true; setHint('(now)'); });
+  $('e-time').addEventListener('input', function () { if (!eSt) return; eSt.useNow = false; setHint(eSt.idx !== null ? '(editing)' : ''); preNote(); });
+  $('e-now').addEventListener('click', function () { if (!eSt) return; $('e-time').value = clock(Date.now()); eSt.useNow = true; setHint('(now)'); preNote(); });
   $('e-cancel').addEventListener('click', closeEntry);
   em.addEventListener('click', function (e) { if (e.target === em) closeEntry(); });
   $('e-save').addEventListener('click', function () {
@@ -1222,7 +1239,7 @@ var TCI = (function () {
     else ms = resolveStart(tv);
     if (kind === 'bolus') { mg = parseFloat($('e-dose').value); if (!(mg >= 1 && mg <= 500)) errs.push('Enter a bolus dose from 1 to 500 mg.'); }
     else { rt = parseFloat($('e-rate').value); if (!(rt >= 0 && rt <= 500)) errs.push('Enter a rate from 0 to 500 mcg/kg/min. Use 0 if the infusion was stopped.'); }
-    if (ms !== undefined && ms < C.startMs) errs.push('The time must be after the induction start at ' + clock(C.startMs) + '.');
+    if (ms !== undefined && kind === 'infusion' && ms < C.startMs) errs.push('A logged infusion rate must be at or after the induction start at ' + clock(C.startMs) + '. The infusion is assumed to begin at induction.');
     if (!errs.length && kind === 'infusion') {
       var same = (C.infusions || []).some(function (e2, i2) { return i2 !== eSt.idx && Math.floor(e2.atMs / 60000) === Math.floor(ms / 60000); });
       if (same) errs.push('There is already a rate logged at ' + clock(ms) + '. Edit that one, or pick a different time.');

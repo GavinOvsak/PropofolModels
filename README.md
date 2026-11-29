@@ -38,7 +38,7 @@ A stepped chart plots the suggested rate over time, with earlier steps in grey a
 
 Use **Add bolus** or **Log infusion rate**, or tap the chart to add an entry at that time. Entries are made in a pop-up, and tapping an entry in the list reopens it to edit or delete.
 
-- **Boluses** lower the suggested rate for a few minutes, and a large one can pause it, so the effect site comes back to target.
+- **Boluses** lower the suggested rate for a few minutes, and a large one can pause it, so the effect site comes back to target. You can also log a bolus from before the induction start. What is left of it at the start lowers the suggested rate, but the infusion is still assumed to begin at induction, so no drip is assumed earlier. The app already assumes your induction bolus brought you to target, so log only extra boluses. Infusion rates must be at or after the induction start.
 - **Infusion rates** are treated as what you really ran, from the time you log until your next entry or until now. This covers titration changes, and a rate of 0 means the infusion was stopped.
 - **Nothing logged:** the app assumes you followed the suggested rates all along.
 - **From now on** the app assumes you will move to the suggested rate. That rate makes up for any gap between what you ran and the plan (so it goes up if you ran low and down if you ran high), capped at double the planned rate.
@@ -92,7 +92,7 @@ Accepted ranges: age 18 to 100 y, weight 30 to 250 kg, height 120 to 220 cm, tar
 The engine replays what a TCI pump would infuse to reach and hold the target, then converts it to manual rates:
 
 - A three-compartment model with an effect site, stepped every 10 seconds (the discretisation is exact, using a matrix exponential).
-- The initial loading bolus is ignored, so the figures are the infusion rates you would run after induction. Boluses and infusion rates you log yourself are included.
+- The initial loading bolus is ignored, so the figures are the infusion rates you would run after induction. Boluses and infusion rates you log yourself are included, and a bolus from before induction is carried forward to the start.
 - Rates scale linearly with the target, are rounded to the nearest 10 mcg/kg/min, and fall over time as drug builds up in the tissues.
 - After a logged bolus, or if the rates you logged differ from the plan, the suggested rate is adjusted so the effect site returns to target within about five minutes.
 
