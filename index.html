@@ -417,7 +417,7 @@ body { position: relative; }
 <div class="overlay" id="modal" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-man">
     <h2 id="h-man">Changed the rate yourself?</h2>
-    <p>Enter the rate you set to see the target effect it matches.</p>
+    <p>Enter a rate to log it as what you are running, or to see which target would make it the suggested rate now.</p>
     <div class="mrow">
       <label for="manual" class="unit">Rate now</label>
       <input id="manual" type="number" inputmode="decimal" min="0" step="10" placeholder="e.g. 120">
@@ -746,7 +746,7 @@ var TCI = (function () {
     var r1 = profile(); if (!r1) return null;
     var D = prof.D, m = prof.m, P = C.patient, N = r1.length, H = Math.round(HORIZON / TCI.DT);
     if (!prof.G) { var gx = [0, 0, 0, 0]; for (var j = 0; j < H; j++) { var gp = TCI.mulv(D.Phi, gx); for (var q = 0; q < 4; q++) gx[q] = gp[q] + D.Gam[q]; } prof.G = gx[3]; }
-    var rate = new Array(N), act = new Array(N), src = new Array(N), ce = new Array(N), cp = new Array(N), y = [0, 0, 0, 0], bi = 0, c0 = C.targets[0].target;
+    var rate = new Array(N), araw = new Array(N), act = new Array(N), src = new Array(N), ce = new Array(N), cp = new Array(N), y = [0, 0, 0, 0], bi = 0, c0 = C.targets[0].target;
     var x = [m.V1 * c0, 0, 0, c0];
     var bol = (C.boluses || []).slice().sort(function (a, b) { return a.atMs - b.atMs; });
     // By default the plan assumes an induction bolus took you to target at the start. If you logged a bolus from before the
@@ -771,6 +771,7 @@ var TCI = (function () {
       var base = targetAt(tms) * r1[k] * P.wt / 1000;
       var f = y.slice(); for (var s = 0; s < H; s++) f = TCI.mulv(D.Phi, f);
       var adj = -f[3] / prof.G;
+      araw[k] = adj * 1000 / P.wt;
       if (adj < -base) adj = -base;
       if (adj > base) adj = base;   // catching up never asks for more than double the plan
       var tot = (base + adj) * 1000 / P.wt;
@@ -784,7 +785,7 @@ var TCI = (function () {
     }
     var running = null;
     for (var r = 0; r < inf.length; r++) if (inf[r].atMs <= nowMs) running = inf[r];
-    return { rate: rate, act: act, src: src, ce: ce, cp: cp, running: running };
+    return { rate: rate, araw: araw, act: act, src: src, ce: ce, cp: cp, running: running };
   }
   var shownRate = null;
   function setRate(n) {
@@ -821,11 +822,6 @@ var TCI = (function () {
   function serIdx(tMin) { return Math.min(SER.rate.length - 1, Math.max(0, Math.floor(tMin / TCI.DT))); }
   function serAt(tMin) { return SER.rate[serIdx(tMin)]; }
   function actAt(tMin) { return SER.act[serIdx(tMin)]; }
-  function unitRate(tMin) {
-    var r1 = profile(); if (!r1) return 0;
-    var k = Math.min(r1.length - 1, Math.max(0, Math.floor(tMin / TCI.DT)));
-    return r1[k];
-  }
 
   /* ---------- screens ---------- */
   function showScreens() {
@@ -928,16 +924,33 @@ var TCI = (function () {
     renderLog();
     draw();
   }
+  // The target that would make `v` (mcg/kg/min) the suggested rate right now. The suggestion is the plan rate for the target
+  // plus a correction for drug already on board (which does not depend on the target), limited to between 0 and double the plan.
+  function targetForRate(v) {
+    var r1 = profile(); if (!r1 || !SER) return null;
+    var k = serIdx(elapsedMin()), b1 = r1[k], a = SER.araw[k];
+    if (!(b1 > 0)) return null;
+    var tot = function (T) { var base = T * b1; return base + Math.max(-base, Math.min(base, a)); };
+    var t0 = Math.max(0, (a > 0 && v <= 2 * a) ? v / (2 * b1) : (v - a) / b1);
+    var want = round10(v), tg = curTarget(), r0 = Math.round(t0 * 10) / 10, found = null;
+    // prefer the current target if it already gives this rate, then the nearest 0.1 step that does
+    [tg, r0, r0 - 0.1, r0 + 0.1, r0 - 0.2, r0 + 0.2].forEach(function (c) {
+      c = Math.round(c * 10) / 10;
+      if (found === null && c >= 0 && round10(tot(c)) === want) found = c;
+    });
+    var T = found === null ? r0 : found;
+    return { T: T, exact: found !== null, rate: round10(tot(T)) };
+  }
   function renderManual() {
     var v = parseFloat($('manual').value), box = $('mres');
-    if (!(v >= 0)) { box.innerHTML = '<span class="hint">Enter the rate you set to see the target effect it matches.</span>'; return; }
-    var u = unitRate(elapsedMin());
-    if (!(u > 0)) { box.innerHTML = '<span class="hint">No estimate available.</span>'; return; }
-    var eq = v / u, eqr = Math.round(eq * 10) / 10, tg = curTarget(), diff = Math.round((eqr - tg) * 10) / 10;
-    var out = eqr > 10 || eqr < 0.5;
-    box.innerHTML = 'Matches a target effect of <b>' + f1(eq) + '</b> mcg/mL' +
-      (Math.abs(diff) < 0.05 ? ' (same as your target).' : ' (' + f1(Math.abs(diff)) + ' ' + (diff > 0 ? 'above' : 'below') + ' your target).') +
-      (out ? '' : ' <button type="button" class="btn small" id="usemanual" style="margin-left: 6px">Use ' + f1(eqr) + ' as target</button>') +
+    if (!(v >= 0)) { box.innerHTML = '<span class="hint">Enter a rate to log it, or to see which target would suggest it now.</span>'; return; }
+    var r = targetForRate(v);
+    if (!r) { box.innerHTML = '<span class="hint">No estimate available.</span>'; return; }
+    var tg = curTarget(), diff = Math.round((r.T - tg) * 10) / 10, out = r.T > 10 || r.T < 0.5;
+    box.innerHTML = 'A target effect of <b>' + f1(r.T) + '</b> mcg/mL would suggest <b>' + r.rate + '</b> mcg/kg/min now' +
+      (r.exact ? '' : ' (the closest to ' + (Math.round(v * 10) / 10) + ')') +
+      (Math.abs(diff) < 0.05 ? ', which is your current target.' : ' (' + f1(Math.abs(diff)) + ' ' + (diff > 0 ? 'above' : 'below') + ' your target).') +
+      (out ? ' That is outside the 0.5 to 10 range.' : ' <button type="button" class="btn small" id="usemanual" style="margin-left: 6px">Use ' + f1(r.T) + ' as target</button>') +
       '<br><button type="button" class="btn small" id="logmanual" style="margin-top: 8px">Log ' + (Math.round(v * 10) / 10) + ' as my infusion rate</button>';
   }
 
@@ -1148,7 +1161,11 @@ var TCI = (function () {
     var now = Date.now(), last = C.targets[C.targets.length - 1];
     if (C.targets.length === 1 && now - C.startMs < 60000) last.target = v;
     else if (C.targets.length > 1 && now - last.atMs < 30000) last.target = v;
-    else C.targets.push({ atMs: now, target: v });
+    else {
+      // take effect from the start of the current 10 s step, so the suggested rate updates straight away
+      var stepMs = TCI.DT * 60000;
+      C.targets.push({ atMs: Math.max(last.atMs, C.startMs + Math.floor((now - C.startMs) / stepMs) * stepMs), target: v });
+    }
     save(); render();
   }
 
@@ -1386,8 +1403,8 @@ var TCI = (function () {
       return;
     }
     if (e.target.id !== 'usemanual') return;
-    var eq = Math.round(parseFloat($('manual').value) / unitRate(elapsedMin()) * 10) / 10;
-    $('manual').value = ''; closeModal(); setTarget(eq);
+    var r = targetForRate(parseFloat($('manual').value));
+    $('manual').value = ''; closeModal(); if (r) setTarget(r.T);
   });
   if (window.ResizeObserver) new ResizeObserver(function () { draw(); }).observe($('chart'));
   setInterval(render, 15000);
