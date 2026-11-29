@@ -36,7 +36,9 @@ A stepped chart plots the suggested rate over time, with earlier steps in grey a
 
 ### Logs boluses and what you actually run
 
-Use **Add bolus** or **Log infusion rate**, or tap the chart to add an entry at that time. Entries are made in a pop-up, and tapping an entry in the list reopens it to edit or delete.
+Use **Add bolus** or **Log infusion rate**. Entries are made in a pop-up, and tapping an entry in the list reopens it to edit or delete.
+
+Tapping the chart does not open anything. It marks that time with a line and a tooltip showing the rate, target and estimated effect site there (hovering shows the same on a computer). While a time is marked, **Add bolus** and **Log infusion rate** start from that time, and an infusion entry starts with the rate that was in force then. Saving an entry, or tapping **Clear**, removes the mark. A marked time in the future is ignored, and new entries use now.
 
 - **Boluses** lower the suggested rate for a few minutes, and a large one can pause it, so the effect site comes back to target.
 - **Induction bolus:** by default the app assumes an induction bolus took you to target at the start. If you log a bolus from before the induction start, or within 15 minutes after it, the app treats that as your induction bolus instead and assumes nothing else brought you to target. Drug from a bolus before the start is carried forward to the start. If the bolus came after the start, no infusion is assumed before it unless you log one. A bolus given later than 15 minutes after the start is treated as an extra bolus on top of the assumed induction.
