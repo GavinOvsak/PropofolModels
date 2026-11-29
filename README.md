@@ -47,9 +47,9 @@ Use **Add bolus** or **Log infusion rate**, or tap the chart to add an entry at 
 - **Your log only changes when you change it.** If your logged rate differs from the suggestion, the app shows a "Log change to X" link that opens the pop-up ready to save, but it never records a change for you.
 - On the chart, earlier steps are grey where the suggested rate is assumed and darker, with dots, where they come from your log.
 
-### Matches a rate you set yourself
+### Finds the target behind a rate
 
-Tap the big number and enter the rate you actually set. The app tells you which target effect that rate corresponds to, and can adopt it as the new target.
+Tap the big number and enter a rate. The app works out the target that would make that rate the suggested rate right now, allowing for the drug already on board, and can adopt it as the new target. From there you can also log the rate as what you are running. Entering the current suggestion gives back your current target.
 
 ### Optional BIS feedback (Eleveld only)
 
@@ -97,6 +97,7 @@ The engine replays what a TCI pump would infuse to reach and hold the target, th
 - Unless you log an induction bolus (from before the start or within 15 minutes after it), the app assumes one took you to target at the start, so the figures are the infusion rates you would run after induction. Boluses and infusion rates you log yourself are included, and a bolus from before induction is carried forward to the start.
 - Rates scale linearly with the target, are rounded to the nearest 10 mcg/kg/min, and fall over time as drug builds up in the tissues.
 - After a logged bolus, or if the rates you logged differ from the plan, the suggested rate is adjusted so the effect site returns to target within about five minutes.
+- When you change the target, the shortfall or excess is measured against the new target from that moment. So the suggestion depends only on where the effect site is now and where you want it, not on what the target used to be. Lowering the target drops or pauses the rate, and raising it lifts the rate (up to double the plan) until the effect site gets there.
 
 | Model | Parameters | Effect site (ke0) | Notes |
 |---|---|---|---|

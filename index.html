@@ -442,6 +442,7 @@ body { position: relative; }
     <h2 id="h-info">How rates are worked out</h2>
     <p>Rates hold the target effect-site concentration once it has been reached, and are rounded to the nearest 10 mcg/kg/min.</p>
     <p>Unless you log one, the app assumes an induction bolus took you to the target at the start, and ignores any boluses given for target changes. If you log a bolus from before the induction start, or within 15 minutes after it, the app treats that as your induction bolus instead and assumes nothing else brought you to target. It then assumes no infusion before that bolus unless you log one. Any bolus you log lowers the suggested rate for a few minutes, and a large one can pause it.</p>
+    <p>When you change the target, the suggested rate also moves the effect site to the new target within about five minutes. It pauses or drops when you lower the target, and goes up to double the plan when you raise it.</p>
     <p>Infusion rates you log are treated as what you actually ran, from the time logged until your next entry or until now. With none logged, the app assumes you followed the suggested rates. From now on it assumes you will move to the suggested rate, and that rate makes up for any gap between what you ran and the plan. It can go up to double the planned rate at most.</p>
     <p>Suggested rates go down over time as drug builds up in the tissues.</p>
     <p>For educational use only, not for clinical use.</p>
@@ -746,7 +747,7 @@ var TCI = (function () {
     var r1 = profile(); if (!r1) return null;
     var D = prof.D, m = prof.m, P = C.patient, N = r1.length, H = Math.round(HORIZON / TCI.DT);
     if (!prof.G) { var gx = [0, 0, 0, 0]; for (var j = 0; j < H; j++) { var gp = TCI.mulv(D.Phi, gx); for (var q = 0; q < 4; q++) gx[q] = gp[q] + D.Gam[q]; } prof.G = gx[3]; }
-    var rate = new Array(N), araw = new Array(N), act = new Array(N), src = new Array(N), ce = new Array(N), cp = new Array(N), y = [0, 0, 0, 0], bi = 0, c0 = C.targets[0].target;
+    var rate = new Array(N), act = new Array(N), src = new Array(N), ce = new Array(N), cp = new Array(N), y = [0, 0, 0, 0], bi = 0, c0 = C.targets[0].target;
     var x = [m.V1 * c0, 0, 0, c0];
     var bol = (C.boluses || []).slice().sort(function (a, b) { return a.atMs - b.atMs; });
     // By default the plan assumes an induction bolus took you to target at the start. If you logged a bolus from before the
@@ -763,15 +764,19 @@ var TCI = (function () {
       for (var u = 0; u < 4; u++) { y[u] += left[u]; x[u] += left[u]; }
     });
     var inf = (C.infusions || []).filter(function (e) { return e.atMs >= C.startMs; }).sort(function (a, b) { return a.atMs - b.atMs; });
-    var ii = -1, nowMs = Date.now();
+    var ii = -1, nowMs = Date.now(), prevT = c0, kNow = Math.min(N - 1, Math.max(0, Math.floor((nowMs - C.startMs) / (TCI.DT * 60000)))), nowState = null;
     for (var k = 0; k < N; k++) {
       var tms = C.startMs + k * TCI.DT * 60000, tEnd = tms + TCI.DT * 60000;
+      // The plan state is x - y. When the target changes, the plan is taken to have been at the new target all along (plan states
+      // scale with the target), so the shortfall or excess in y is measured against the NEW target, not the old one.
+      var tk = targetAt(tms);
+      if (tk !== prevT) { var sc = tk / prevT; for (var w = 0; w < 4; w++) y[w] = x[w] - sc * (x[w] - y[w]); prevT = tk; }
       while (bi < bol.length && bol[bi].atMs < tEnd) { if (bol[bi].atMs >= C.startMs) { y[0] += bol[bi].mg; x[0] += bol[bi].mg; } bi++; }
       while (ii + 1 < inf.length && inf[ii + 1].atMs <= tms) ii++;
-      var base = targetAt(tms) * r1[k] * P.wt / 1000;
+      var base = tk * r1[k] * P.wt / 1000;
+      if (k === kNow) nowState = { k: k, x: x.slice(), y: y.slice(), T: tk };
       var f = y.slice(); for (var s = 0; s < H; s++) f = TCI.mulv(D.Phi, f);
       var adj = -f[3] / prof.G;
-      araw[k] = adj * 1000 / P.wt;
       if (adj < -base) adj = -base;
       if (adj > base) adj = base;   // catching up never asks for more than double the plan
       var tot = (base + adj) * 1000 / P.wt;
@@ -785,7 +790,7 @@ var TCI = (function () {
     }
     var running = null;
     for (var r = 0; r < inf.length; r++) if (inf[r].atMs <= nowMs) running = inf[r];
-    return { rate: rate, araw: araw, act: act, src: src, ce: ce, cp: cp, running: running };
+    return { rate: rate, act: act, src: src, ce: ce, cp: cp, running: running, now: nowState };
   }
   var shownRate = null;
   function setRate(n) {
@@ -924,15 +929,25 @@ var TCI = (function () {
     renderLog();
     draw();
   }
-  // The target that would make `v` (mcg/kg/min) the suggested rate right now. The suggestion is the plan rate for the target
-  // plus a correction for drug already on board (which does not depend on the target), limited to between 0 and double the plan.
+  // The suggested rate (unrounded, mcg/kg/min) for the current step if the target were T from now on. Same rules as buildSeries.
+  function totForTarget(st, T) {
+    var r1 = profile(), D = prof.D, H = Math.round(HORIZON / TCI.DT), sc = T / st.T, f = [0, 0, 0, 0], w;
+    for (w = 0; w < 4; w++) f[w] = st.x[w] - sc * (st.x[w] - st.y[w]);
+    for (var s = 0; s < H; s++) f = TCI.mulv(D.Phi, f);
+    var base = T * r1[st.k] * C.patient.wt / 1000, adj = -f[3] / prof.G;
+    adj = Math.max(-base, Math.min(base, adj));
+    return (base + adj) * 1000 / C.patient.wt;
+  }
+  // The target that would make `v` (mcg/kg/min) the suggested rate right now.
   function targetForRate(v) {
-    var r1 = profile(); if (!r1 || !SER) return null;
-    var k = serIdx(elapsedMin()), b1 = r1[k], a = SER.araw[k];
-    if (!(b1 > 0)) return null;
-    var tot = function (T) { var base = T * b1; return base + Math.max(-base, Math.min(base, a)); };
-    var t0 = Math.max(0, (a > 0 && v <= 2 * a) ? v / (2 * b1) : (v - a) / b1);
-    var want = round10(v), tg = curTarget(), r0 = Math.round(t0 * 10) / 10, found = null;
+    if (!profile()) return null;
+    if (!SER || !SER.now || SER.now.k !== serIdx(elapsedMin())) SER = buildSeries();   // the step may have moved on since the last render
+    var st = SER && SER.now; if (!st) return null;
+    var tot = function (T) { return totForTarget(st, T); }, want = round10(v), tg = curTarget();
+    // the suggestion rises with the target, so bisect for it (for a stop, take the highest target that still gives 0)
+    var lo = 0, hi = 20, i;
+    for (i = 0; i < 40; i++) { var mid = (lo + hi) / 2; if (v <= 0 ? tot(mid) <= 1e-9 : tot(mid) < v) lo = mid; else hi = mid; }
+    var t0 = v <= 0 ? lo : hi, r0 = Math.round(t0 * 10) / 10, found = null;
     // prefer the current target if it already gives this rate, then the nearest 0.1 step that does
     [tg, r0, r0 - 0.1, r0 + 0.1, r0 - 0.2, r0 + 0.2].forEach(function (c) {
       c = Math.round(c * 10) / 10;
@@ -1159,13 +1174,11 @@ var TCI = (function () {
     v = Math.min(10, Math.max(0.5, Math.round(v * 10) / 10));
     if (!isFinite(v) || v === curTarget()) { $('target').value = f1(curTarget()); return; }
     var now = Date.now(), last = C.targets[C.targets.length - 1];
+    // a change takes effect from the start of the current 10 s step, so the suggested rate updates straight away
+    var stepMs = TCI.DT * 60000, at = Math.max(last.atMs, C.startMs + Math.floor((now - C.startMs) / stepMs) * stepMs);
     if (C.targets.length === 1 && now - C.startMs < 60000) last.target = v;
-    else if (C.targets.length > 1 && now - last.atMs < 30000) last.target = v;
-    else {
-      // take effect from the start of the current 10 s step, so the suggested rate updates straight away
-      var stepMs = TCI.DT * 60000;
-      C.targets.push({ atMs: Math.max(last.atMs, C.startMs + Math.floor((now - C.startMs) / stepMs) * stepMs), target: v });
-    }
+    else if (at === last.atMs) last.target = v;   // a second change within the same step replaces the first
+    else C.targets.push({ atMs: at, target: v });
     save(); render();
   }
 
