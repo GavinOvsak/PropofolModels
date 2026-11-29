@@ -300,6 +300,7 @@ body { position: relative; }
     <div class="msgs" id="ferr" aria-live="polite"></div>
     <div class="actions" style="margin-top: 8px">
       <button type="button" class="btn primary" id="done">Start case</button>
+      <button type="button" class="btn" id="reset2" hidden>Reset</button>
     </div>
   </section>
 
@@ -361,7 +362,6 @@ body { position: relative; }
         <button type="button" class="btn primary" id="addinf">Log infusion rate</button>
       </div>
       <div class="blist" id="blist"></div>
-      <p class="caption" style="margin: 10px 0 0; font-size: 13px; color: var(--muted)">Log what you actually gave, or tap an entry to edit it. You can also tap the chart to add one at that time. A logged infusion rate is assumed to have run until your next entry, or until now. From now on the app assumes you will move to the suggested rate, so it only changes your log when you do. With nothing logged, it assumes the suggested rates were followed.</p>
     </section>
 
     <section class="notes" style="margin-top: 14px">
@@ -829,6 +829,7 @@ var TCI = (function () {
     $('main').hidden = !(show && ui.committed) || tooOld();
     $('t0-field').hidden = ui.committed;
     $('done').textContent = ui.committed ? 'Done' : 'Start case';
+    $('reset2').hidden = !ui.committed;
   }
   function fillForm() {
     var P = C.patient;
@@ -1316,16 +1317,21 @@ var TCI = (function () {
     el.innerHTML = 'Next change in <span class="t">' + fmtCount(rem) + '</span>to <span class="to">' + nextChange.v + ' mcg/kg/min' + (nextChange.v === 0 ? ' (pause)' : '') + '</span> at ' + clock(nextChange.ms);
   }
   setInterval(tickCount, 1000);
-  var armed = null;
-  $('reset').addEventListener('click', function () {
-    var b = $('reset');
-    if (!armed) {
-      armed = setTimeout(function () { armed = null; b.textContent = 'Reset'; b.classList.remove('danger-armed'); }, 4000);
-      b.textContent = 'Tap again to clear'; b.classList.add('danger-armed'); return;
-    }
-    clearTimeout(armed); armed = null; b.textContent = 'Reset'; b.classList.remove('danger-armed');
-    startFresh();
-  });
+  // Reset needs a second tap within 4 seconds, from either Reset button
+  var armed = null, armedBtn = null;
+  function disarm() {
+    clearTimeout(armed); armed = null;
+    if (armedBtn) { armedBtn.textContent = 'Reset'; armedBtn.classList.remove('danger-armed'); armedBtn = null; }
+  }
+  function onReset(e) {
+    var b = e.currentTarget;
+    if (armedBtn === b) { disarm(); startFresh(); return; }
+    disarm(); armedBtn = b;
+    b.textContent = 'Tap again to clear'; b.classList.add('danger-armed');
+    armed = setTimeout(disarm, 4000);
+  }
+  $('reset').addEventListener('click', onReset);
+  $('reset2').addEventListener('click', onReset);
   function startFresh() {
     wipe(); C = newCase(); ui.committed = false; ui.editing = true; ui.resumePending = false;
     $('manual').value = ''; $('warn').innerHTML = ''; $('ferr').innerHTML = ''; if (em && !em.hidden) closeEntry();
