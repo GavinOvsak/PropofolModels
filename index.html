@@ -404,7 +404,7 @@ body { position: relative; }
       <div class="field" style="margin-bottom: 0"><label for="e-time">Time <span class="unit" id="e-hint"></span></label><input id="e-time" type="time"></div>
       <div class="field" style="margin-bottom: 0"><button type="button" class="btn" id="e-now">Now</button></div>
     </div>
-    <p class="muted" id="e-pre" hidden style="margin: 0">This is before the induction start. Drug left from it at the start lowers the suggested rate, but the infusion is still assumed to begin at induction. The app already assumes your induction bolus brought you to target, so log only extra boluses.</p>
+    <p class="muted" id="e-pre" hidden style="margin: 0">A bolus from before the induction start, or within 15 minutes after it, is treated as your induction bolus. The app then does not assume any other bolus brought you to target, and assumes no infusion before it unless you log one.</p>
     <div class="msgs" id="e-err" aria-live="polite"></div>
     <div class="actions">
       <button type="button" class="btn primary" id="e-save">Save</button>
@@ -441,7 +441,7 @@ body { position: relative; }
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-info">
     <h2 id="h-info">How rates are worked out</h2>
     <p>Rates hold the target effect-site concentration once it has been reached, and are rounded to the nearest 10 mcg/kg/min.</p>
-    <p>The initial bolus is ignored, and so are any boluses given for target changes. Boluses you log are included: each one lowers the suggested rate for a few minutes, and a large one can pause it. A bolus from before the induction start counts too: what is left of it at the start lowers the suggested rate, but the infusion is still assumed to begin at the induction start.</p>
+    <p>Unless you log one, the app assumes an induction bolus took you to the target at the start, and ignores any boluses given for target changes. If you log a bolus from before the induction start, or within 15 minutes after it, the app treats that as your induction bolus instead and assumes nothing else brought you to target. It then assumes no infusion before that bolus unless you log one. Any bolus you log lowers the suggested rate for a few minutes, and a large one can pause it.</p>
     <p>Infusion rates you log are treated as what you actually ran, from the time logged until your next entry or until now. With none logged, the app assumes you followed the suggested rates. From now on it assumes you will move to the suggested rate, and that rate makes up for any gap between what you ran and the plan. It can go up to double the planned rate at most.</p>
     <p>Suggested rates go down over time as drug builds up in the tissues.</p>
     <p>For educational use only, not for clinical use.</p>
@@ -741,7 +741,7 @@ var TCI = (function () {
   // Steps already elapsed use the infusion rate you logged (from its time until your next entry); with nothing logged, or
   // before your first entry, they use the suggested rate. From now on the suggested rate is assumed.
   // A second pass follows the rates actually run to estimate Ce and Cp.
-  var SER = null, HORIZON = 5;
+  var SER = null, HORIZON = 5, INDUCT_WIN = 15;  // minutes after the start in which a logged bolus counts as the induction bolus
   function buildSeries() {
     var r1 = profile(); if (!r1) return null;
     var D = prof.D, m = prof.m, P = C.patient, N = r1.length, H = Math.round(HORIZON / TCI.DT);
@@ -749,6 +749,12 @@ var TCI = (function () {
     var rate = new Array(N), act = new Array(N), src = new Array(N), ce = new Array(N), cp = new Array(N), y = [0, 0, 0, 0], bi = 0, c0 = C.targets[0].target;
     var x = [m.V1 * c0, 0, 0, c0];
     var bol = (C.boluses || []).slice().sort(function (a, b) { return a.atMs - b.atMs; });
+    // By default the plan assumes an induction bolus took you to target at the start. If you logged a bolus from before the
+    // start, or within INDUCT_WIN minutes after it, that bolus is taken to be the induction bolus: nothing is assumed to have
+    // brought you to target, so the start state is empty and y holds the shortfall against the plan. No infusion is assumed
+    // before that bolus unless you logged one.
+    var induct = bol.filter(function (b) { return b.atMs <= C.startMs + INDUCT_WIN * 60000; })[0] || null;
+    if (induct) { x = [0, 0, 0, 0]; y = [-m.V1 * c0, 0, 0, -c0]; }
     // A bolus given before induction has been spreading and clearing since it was given, so carry what is left to the start.
     // No infusion is assumed before the start, so this only changes the starting state.
     bol.forEach(function (b) {
@@ -770,6 +776,7 @@ var TCI = (function () {
       var tot = (base + adj) * 1000 / P.wt;
       var logged = tEnd <= nowMs && ii >= 0, used, dev;
       if (logged) { used = inf[ii].rate * P.wt / 1000; dev = used - base; act[k] = inf[ii].rate; src[k] = 1; }
+      else if (induct && tms < induct.atMs) { used = 0; dev = -base; act[k] = 0; src[k] = 0; }
       else { used = round10(tot) * P.wt / 1000; dev = adj; act[k] = round10(tot); src[k] = 0; }
       rate[k] = tot; ce[k] = x[3]; cp[k] = x[0] / m.V1;
       var py = TCI.mulv(D.Phi, y), px = TCI.mulv(D.Phi, x);
@@ -1164,7 +1171,7 @@ var TCI = (function () {
   function fmtRate(r) { return r === 0 ? 'Stopped' : (Math.round(r * 10) / 10) + ' mcg/kg/min'; }
   function renderLog() {
     var now = Date.now(), rows = [];
-    (C.boluses || []).forEach(function (b, i) { rows.push({ k: 'bolus', i: i, atMs: b.atMs, text: Math.round(b.mg * 10) / 10 + ' mg bolus' + (b.atMs < C.startMs ? ', before induction' : '') }); });
+    (C.boluses || []).forEach(function (b, i) { rows.push({ k: 'bolus', i: i, atMs: b.atMs, text: Math.round(b.mg * 10) / 10 + ' mg bolus' + (b.atMs < C.startMs ? ', before induction' : b.atMs <= C.startMs + INDUCT_WIN * 60000 ? ', induction' : '') }); });
     (C.infusions || []).forEach(function (b, i) { rows.push({ k: 'infusion', i: i, atMs: b.atMs, text: fmtRate(b.rate) }); });
     rows.sort(function (a, b) { return b.atMs - a.atMs; });
     $('blist').innerHTML = rows.length ? rows.map(function (r) {
@@ -1187,7 +1194,7 @@ var TCI = (function () {
     var tv = $('e-time').value, show = false;
     if (eSt && eSt.kind === 'bolus' && /^\d{1,2}:\d{2}$/.test(tv)) {
       var ms = eSt.idx !== null && tv === clock(eSt.origMs) ? eSt.origMs : resolveStart(tv);
-      show = ms < C.startMs;
+      show = ms <= C.startMs + INDUCT_WIN * 60000;
     }
     $('e-pre').hidden = !show;
   }
