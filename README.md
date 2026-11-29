@@ -34,9 +34,16 @@ Use the plus and minus buttons (0.5 mcg/mL steps) or type a target directly. Eac
 
 A stepped chart plots the suggested rate over time, with earlier steps in grey and future steps at the current target. Hover or tap to read the rate and target at any time.
 
-### Handles manual boluses
+### Logs boluses and what you actually run
 
-Log a bolus with a dose and a time (tap the chart to pick a time, or tap a logged bolus to edit it). Each bolus lowers the suggested rate for a few minutes, and a large one can pause it, so the effect site comes back to target.
+Use **Add bolus** or **Log infusion rate**, or tap the chart to add an entry at that time. Entries are made in a pop-up, and tapping an entry in the list reopens it to edit or delete.
+
+- **Boluses** lower the suggested rate for a few minutes, and a large one can pause it, so the effect site comes back to target.
+- **Infusion rates** are treated as what you really ran, from the time you log until your next entry or until now. This covers titration changes, and a rate of 0 means the infusion was stopped.
+- **Nothing logged:** the app assumes you followed the suggested rates all along.
+- **From now on** the app assumes you will move to the suggested rate. That rate makes up for any gap between what you ran and the plan (so it goes up if you ran low and down if you ran high), capped at double the planned rate.
+- **Your log only changes when you change it.** If your logged rate differs from the suggestion, the app shows a "Log change to X" link that opens the pop-up ready to save, but it never records a change for you.
+- On the chart, earlier steps are grey where the suggested rate is assumed and darker, with dots, where they come from your log.
 
 ### Matches a rate you set yourself
 
@@ -85,9 +92,9 @@ Accepted ranges: age 18 to 100 y, weight 30 to 250 kg, height 120 to 220 cm, tar
 The engine replays what a TCI pump would infuse to reach and hold the target, then converts it to manual rates:
 
 - A three-compartment model with an effect site, stepped every 10 seconds (the discretisation is exact, using a matrix exponential).
-- The initial loading bolus is ignored, so the figures are the infusion rates you would run after induction. Boluses you log yourself are included.
+- The initial loading bolus is ignored, so the figures are the infusion rates you would run after induction. Boluses and infusion rates you log yourself are included.
 - Rates scale linearly with the target, are rounded to the nearest 10 mcg/kg/min, and fall over time as drug builds up in the tissues.
-- After a logged bolus, the rate is reduced so the effect site returns to target within about five minutes.
+- After a logged bolus, or if the rates you logged differ from the plan, the suggested rate is adjusted so the effect site returns to target within about five minutes.
 
 | Model | Parameters | Effect site (ke0) | Notes |
 |---|---|---|---|
@@ -148,7 +155,8 @@ To try it locally, open `index.html` in a browser, or run `python3 -m http.serve
 |---|---|
 | `<style>` | Design tokens at the top (`:root`), with light and dark themes. Change `--accent` to recolor the app. The theme button saves its choice under `tciPropofolTheme`. |
 | `var TCI = (function () {...})()` | The pharmacokinetic engine: `buildModel` holds each model's parameters, `discretise` and `simulate` do the maths. |
-| `profile()` and `buildSeries()` | Turn the engine output into the rate per 10 second step, including the bolus adjustment. |
+| `profile()` and `buildSeries()` | Turn the engine output into the suggested rate and the rate actually run at each 10 second step, using your logged boluses and infusion rates. |
+| `openEntry()` and `renderLog()` | The pop-up for adding and editing boluses and infusion rates, and the list under the chart. |
 | `render()` and `draw()` | Update the page and draw the SVG chart. |
 | `.foam-ribbon` | The #FOAM App corner ribbon. |
 | `models.html` | The model guide. The app shows it in an iframe overlay (`#guide` in `index.html`), and it also works as a standalone page. It has its own sticky header and contents list, and reuses the app's design tokens and light/dark choice. |
