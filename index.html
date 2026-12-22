@@ -75,21 +75,27 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; font: 500 15px var(--font-body); cursor: pointer; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
-.cases { padding: 0; overflow: hidden; }
+.cases { padding: 0; }
 .casesbtn { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 16px; background: none; border: 0; color: var(--ink); font: 600 15px var(--font-body); cursor: pointer; }
 .casesbtn .chev { color: var(--ink2); transition: transform .15s; }
 .casesbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
-.crow { padding: 10px 16px; border-top: 1px solid var(--line); }
+.crow { position: relative; padding: 10px 16px; border-top: 1px solid var(--line); }
+.crow:last-child { border-radius: 0 0 13px 13px; }
 .crow.act { background: var(--accent-soft); }
-.crow .rowtop { display: flex; align-items: center; gap: 8px; }
-.crow .cmain { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink); font: 400 14px var(--font-body); cursor: pointer; }
-.crow .ctag { display: block; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.crow .ctag.none { color: var(--muted); font-weight: 400; }
-.crow .cinfo { display: block; color: var(--ink2); margin-top: 2px; }
+.crow .rowtop { display: flex; align-items: flex-start; gap: 8px; }
+.crow .cmain { flex: 1; min-width: 0; }
+.crow .tagline { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.crow .ctagbtn { background: none; border: 0; padding: 4px 0; color: var(--ink); font: 600 15px var(--font-body); cursor: text; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow .ctagbtn.none { color: var(--muted); font-weight: 400; }
+.crow .cinfo { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 2px 0 4px; color: var(--ink2); font: 400 14px var(--font-body); cursor: pointer; }
 .crow .badge { font-size: 12px; color: var(--accent); font-weight: 600; margin-left: 6px; }
 .crow .cdots { flex: none; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 10px; font: 700 18px var(--font-body); cursor: pointer; padding: 0; }
-.crow .cacts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.crow .ctaginp { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font: 500 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; }
+.crow .ctaginp { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font: 500 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; }
+.crow .ctagok { flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: 700 18px var(--font-body); cursor: pointer; padding: 0; }
+.cmenu { position: absolute; right: 16px; top: 54px; z-index: 5; min-width: 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); padding: 4px; display: grid; }
+.cmenu button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 10px 12px; min-height: 44px; font: 500 15px var(--font-body); color: var(--ink); cursor: pointer; }
+.cmenu button:hover, .cmenu button:active { background: var(--accent-soft); }
+.cmenu button.del { color: var(--err-ink); }
 .btn.danger-armed { background: var(--err-bg); color: var(--err-ink); border-color: var(--err-ink); }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -464,6 +470,18 @@ body { position: relative; }
     </div>
     <div class="mres" id="mres" aria-live="polite"></div>
     <div class="actions"><button type="button" class="btn" id="mclose">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="newmodal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-new">
+    <h2 id="h-new">Start a new case</h2>
+    <p>Keep the current case in your list to come back to, or end it?</p>
+    <div class="actions" style="flex-direction:column;align-items:stretch">
+      <button type="button" class="btn primary" id="nc-keep">Keep it, start a simultaneous case</button>
+      <button type="button" class="btn" id="nc-end">End the current case</button>
+      <button type="button" class="btn" id="nc-cancel">Cancel</button>
+    </div>
   </div>
 </div>
 
@@ -1236,34 +1254,35 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     $('casesttl').textContent = 'Cases (' + total + ')';
     $('casesbtn').setAttribute('aria-expanded', String(ui.listOpen));
     $('caselist').hidden = !ui.listOpen;
-    if (!ui.listOpen || ui.editTagId) return;
+    if (!ui.listOpen) return;
+    var ae = document.activeElement;
+    if (ui.editTagId && ae && ae.className === 'ctaginp') return;   // do not rebuild under an input being typed in
     var rows = CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; }), h = '';
-    if (pending) h += '<div class="crow act"><div class="rowtop"><span class="cmain"><span class="ctag' + (C.tag ? '' : ' none') + '">' + (C.tag ? esc(C.tag) : 'New case') + '<span class="badge">Setting up</span></span></span></div></div>';
+    if (pending) h += '<div class="crow act"><div class="rowtop"><div class="cmain"><div class="tagline"><span class="ctagbtn' + (C.tag ? '' : ' none') + '">' + (C.tag ? esc(C.tag) : 'New case') + '</span><span class="badge">Setting up</span></div></div></div></div>';
     rows.forEach(function (c) {
       var isAct = c === C && !pending, open = ui.menuId === c.id, editing = ui.editTagId === c.id;
-      h += '<div class="crow' + (isAct ? ' act' : '') + '" data-id="' + c.id + '"><div class="rowtop">' +
-        '<button type="button" class="cmain" data-a="open" aria-label="Open case"><span class="ctag' + (c.tag ? '' : ' none') + '">' + (c.tag ? esc(c.tag) : 'No tag') + (isAct ? '<span class="badge">Open now</span>' : '') + '</span><span class="cinfo">' + caseInfo(c) + '</span></button>' +
-        '<button type="button" class="cdots" data-a="menu" aria-label="Case options" aria-expanded="' + open + '">&#8943;</button></div>' +
-        (open ? '<div class="cacts"><button type="button" class="btn small" data-a="open">Open</button><button type="button" class="btn small" data-a="tag">Edit tag</button><button type="button" class="btn small" data-a="del">Delete</button></div>' : '') +
+      h += '<div class="crow' + (isAct ? ' act' : '') + '" data-id="' + c.id + '"><div class="rowtop"><div class="cmain"><div class="tagline">' +
+        (editing ? '<input class="ctaginp" type="text" maxlength="40" placeholder="Tag (optional)" aria-label="Tag"><button type="button" class="ctagok" data-a="tagok" aria-label="Save tag">&#10003;</button>'
+          : '<button type="button" class="ctagbtn' + (c.tag ? '' : ' none') + '" data-a="tag" aria-label="Edit tag">' + (c.tag ? esc(c.tag) : 'No tag') + '</button>' + (isAct ? '<span class="badge">Open now</span>' : '')) +
+        '</div><button type="button" class="cinfo" data-a="open" aria-label="Open case">' + caseInfo(c) + '</button></div>' +
+        '<button type="button" class="cdots" data-a="menu" aria-haspopup="menu" aria-expanded="' + open + '" aria-label="Case options">&#8943;</button></div>' +
+        (open ? '<div class="cmenu" role="menu"><button type="button" role="menuitem" data-a="open">Open</button><button type="button" role="menuitem" data-a="tag">Edit tag</button><button type="button" role="menuitem" class="del" data-a="del">Delete</button></div>' : '') +
         '</div>';
     });
     $('caselist').innerHTML = h;
-  }
-  function editRowTag(id) {
-    var row = $('caselist').querySelector('.crow[data-id="' + id + '"]'), c = CASES.filter(function (x) { return x.id === id; })[0];
-    if (!row || !c) return;
-    ui.editTagId = id;
-    var acts = row.querySelector('.cacts');
-    if (acts) acts.outerHTML = '<div class="cacts"><input class="ctaginp" type="text" maxlength="40" placeholder="Tag (optional)" aria-label="Tag"></div>';
-    var inp = row.querySelector('.ctaginp'); inp.value = c.tag || ''; inp.focus(); inp.select();
-    var done = false;
-    function fin(saveIt) {
-      if (done) return; done = true;
-      if (saveIt) { c.tag = inp.value.slice(0, 40); persist(); }
-      ui.editTagId = null; ui.menuId = null; renderList(); showTag();
+    if (ui.editTagId) {
+      var inp = $('caselist').querySelector('.ctaginp'), c = CASES.filter(function (x) { return x.id === ui.editTagId; })[0];
+      if (inp && c) {
+        inp.value = c.tag || ''; inp.focus(); inp.select();
+        var done = false, fin = function (ok) {
+          if (done) return; done = true;
+          if (ok) { c.tag = inp.value.slice(0, 40); persist(); }
+          ui.editTagId = null; renderList(); showTag();
+        };
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); } });
+        inp.addEventListener('blur', function () { fin(true); });
+      }
     }
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); } });
-    inp.addEventListener('blur', function () { fin(true); });
   }
   function deleteCase(id) {
     var c = CASES.filter(function (x) { return x.id === id; })[0];
@@ -1278,15 +1297,19 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     renderList();
   }
   $('casesbtn').addEventListener('click', function () { ui.listOpen = !ui.listOpen; ui.menuId = null; renderList(); });
+  $('caselist').addEventListener('mousedown', function (e) { if (e.target.closest('.ctagok')) e.preventDefault(); });
   $('caselist').addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b) return;
     var row = b.closest('.crow'), id = row && row.getAttribute('data-id'), a = b.getAttribute('data-a');
     if (!id) return;
     if (a === 'menu') { ui.menuId = ui.menuId === id ? null : id; renderList(); }
-    else if (a === 'open') { if (CASES.filter(function (x) { return x.id === id; })[0] === C && ui.committed) { ui.menuId = null; renderList(); } else switchTo(id); }
-    else if (a === 'tag') editRowTag(id);
+    else if (a === 'open') { ui.menuId = null; if (CASES.filter(function (x) { return x.id === id; })[0] === C && ui.committed) renderList(); else switchTo(id); }
+    else if (a === 'tag') { ui.menuId = null; ui.editTagId = id; renderList(); }
+    else if (a === 'tagok') { var inp = row.querySelector('.ctaginp'); if (inp) inp.blur(); }
     else if (a === 'del') deleteCase(id);
   });
+  document.addEventListener('click', function (e) { if (ui.menuId && !e.target.closest('.cmenu, .cdots')) { ui.menuId = null; renderList(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.menuId) { ui.menuId = null; renderList(); } });
 
   /* ---------- tag ---------- */
   function showTag() {
@@ -1697,8 +1720,21 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   setInterval(tickCount, 1000);
   // Starting a new case keeps the others in the list
-  $('reset').addEventListener('click', function () { startFresh(); });
-  $('reset2').addEventListener('click', function () { startFresh(); });
+  var nm = $('newmodal');
+  function askNew() { nm.hidden = false; setTimeout(function () { $('nc-keep').focus(); }, 30); }
+  function closeNew() { nm.hidden = true; }
+  $('reset').addEventListener('click', askNew);
+  $('reset2').addEventListener('click', askNew);
+  $('nc-cancel').addEventListener('click', closeNew);
+  nm.addEventListener('click', function (e) { if (e.target === nm) closeNew(); });
+  document.addEventListener('keydown', function (e) { if (!nm.hidden && e.key === 'Escape') closeNew(); });
+  $('nc-keep').addEventListener('click', function () { closeNew(); startFresh(); });
+  $('nc-end').addEventListener('click', function () {
+    closeNew();
+    var i = CASES.indexOf(C);
+    if (i >= 0) { CASES.splice(i, 1); activeStored = null; persist(); }
+    startFresh();
+  });
   function resetTransient() {
     $('manual').value = ''; $('warn').innerHTML = ''; $('ferr').innerHTML = ''; if (em && !em.hidden) closeEntry();
     bisManual = false; clearSel();
