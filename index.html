@@ -470,10 +470,10 @@ body { position: relative; }
 <div class="overlay" id="newmodal" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-new">
     <h2 id="h-new">Start a new case</h2>
-    <p>Keep the current case in your list to come back to, or end it?</p>
+    <p>Start another case alongside this one, or restart this case from scratch?</p>
     <div class="actions" style="flex-direction:column;align-items:stretch">
-      <button type="button" class="btn primary" id="nc-keep">Keep it, start a simultaneous case</button>
-      <button type="button" class="btn" id="nc-end">End the current case</button>
+      <button type="button" class="btn primary" id="nc-keep">New Simultaneous Case</button>
+      <button type="button" class="btn" id="nc-end">Restart this Case</button>
       <button type="button" class="btn" id="nc-cancel">Cancel</button>
     </div>
   </div>
@@ -1732,9 +1732,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   $('nc-keep').addEventListener('click', function () { closeNew(); startFresh(); });
   $('nc-end').addEventListener('click', function () {
     closeNew();
-    var i = CASES.indexOf(C);
+    var i = CASES.indexOf(C), tag = C.tag;
     if (i >= 0) { CASES.splice(i, 1); activeStored = null; persist(); }
-    startFresh();
+    startFresh(); C.tag = tag || ''; showTag();
   });
   function resetTransient() {
     $('manual').value = ''; $('warn').innerHTML = ''; $('ferr').innerHTML = ''; if (em && !em.hidden) closeEntry();
