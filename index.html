@@ -191,6 +191,11 @@ input[aria-invalid="true"] { border-color: var(--err-ink); }
 .est { margin-top: 12px; font-size: 15px; color: var(--ink2); }
 .est b { font: 600 17px var(--font-num); color: var(--ink); }
 .est .d { color: var(--muted); }
+.wake { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.infobtn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); color: var(--ink2); font: 600 14px var(--font-num); cursor: pointer; padding: 0; flex: none; }
+.infobtn:active { background: var(--accent-soft); }
+.wfield { display: flex; align-items: center; gap: 8px; }
+.wfield input { width: 90px; }
 .count { font: 500 15px var(--font-body); color: var(--ink2); }
 .count .t { font: 600 30px/1.2 var(--font-num); color: var(--ink); display: block; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .count .to { font: 600 15px var(--font-num); color: var(--accent); }
@@ -325,6 +330,7 @@ body { position: relative; }
         <button type="button" id="tplus" aria-label="Raise target by 0.5">+</button>
       </div>
       <div class="est" id="est" aria-live="polite"></div>
+      <div class="est wake"><span id="wake"></span><button type="button" class="infobtn" id="wakeinfo" aria-haspopup="dialog" aria-label="About the minimum wake up estimate">i</button></div>
       <div class="next">
         <div class="count" id="count"></div>
         <div id="next" style="margin-top: 8px"></div>
@@ -426,6 +432,18 @@ body { position: relative; }
     </div>
     <div class="mres" id="mres" aria-live="polite"></div>
     <div class="actions"><button type="button" class="btn" id="mclose">Close</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="wakemodal" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="h-wake">
+    <h2 id="h-wake">Minimum wake up</h2>
+    <p id="wakenow"></p>
+    <div class="wfield"><label for="wakethr">Wake up effect site</label><input id="wakethr" type="number" inputmode="decimal" min="0.2" max="4" step="0.1"><span class="unit">mcg/mL</span></div>
+    <p>How it is estimated: the simulator takes the modeled drug amounts in the blood, the two tissue compartments and the effect site right now, assumes the infusion stops this moment, and steps the model forward every 10 seconds. The time shown is when the effect site concentration first falls to the wake up value above. It already includes any rise still to come from drug that has not yet reached the effect site.</p>
+    <p>The threshold is an assumption. People usually wake at about 1.0 to 1.5 mcg/mL, which is lower than the concentration that put them under. Older patients, opioids and other sedatives can all change it. The default is 1.2.</p>
+    <p>This is a population model estimate for education, so it is a rough guide and not a prediction for a particular patient. It is the minimum time because waking also depends on stimulation and on pain control.</p>
+    <div class="actions"><button type="button" class="btn" id="wakereset">Reset to 1.2</button><button type="button" class="btn" id="wakeclose">Close</button></div>
   </div>
 </div>
 
@@ -924,6 +942,7 @@ var TCI = (function () {
     $('next').innerHTML = ch.length
       ? 'Then' + ch.slice(1).map(function (c, i) { return (i ? ', ' : ' ') + '<b>' + c.v + '</b> at ' + clock(C.startMs + c.t * 60000); }).join('') + (ch.length > 1 ? '.' : ' nothing further in the next 4 hours.')
       : '';
+    renderWake();
     renderBis(el);
     tickCount();
     renderManual();
@@ -1129,6 +1148,53 @@ var TCI = (function () {
   $('selnote').addEventListener('click', function (e) { if (e.target.id === 'selclear') { clearSel(); draw(); } });
 
   /* ---------- target ---------- */
+  /* ---------- minimum wake up ---------- */
+  var WAKE_KEY = 'tci.wakeThreshold', WAKE_DEF = 1.2, WAKE_MAXMIN = 240;
+  function wakeThr() {
+    try { var v = parseFloat(localStorage.getItem(WAKE_KEY)); if (isFinite(v) && v >= 0.2 && v <= 4) return v; } catch (e) {}
+    return WAKE_DEF;
+  }
+  // Minutes until the effect site falls to thr if the infusion stopped now; 0 if already there, null if not within WAKE_MAXMIN.
+  function wakeMinutes(thr) {
+    if (!SER || !SER.now || !prof || !prof.D) return undefined;
+    var x = SER.now.x.slice(), D = prof.D, n = Math.round(WAKE_MAXMIN / TCI.DT);
+    if (x[3] <= thr) return 0;
+    for (var i = 1; i <= n; i++) {
+      x = TCI.mulv(D.Phi, x);
+      if (x[3] <= thr) return i * TCI.DT;
+    }
+    return null;
+  }
+  function wakeText() {
+    var thr = wakeThr(), m = wakeMinutes(thr);
+    if (m === undefined) return '';
+    if (m === 0) return 'Estimated effect site is already below ' + f1(thr) + ', the wake up level';
+    if (m === null) return 'Minimum wake up: more than ' + Math.round(WAKE_MAXMIN / 60) + ' hours';
+    return 'Minimum wake up in <b>' + dur(Math.max(1, Math.round(m))) + '</b> if stopped now';
+  }
+  function renderWake() {
+    var t = wakeText();
+    $('wake').innerHTML = t;
+    $('wake').parentNode.hidden = !t;
+    if (!$('wakemodal').hidden) $('wakenow').innerHTML = t + ' (wake up at ' + f1(wakeThr()) + ' mcg/mL).';
+  }
+  var wm = $('wakemodal');
+  function openWake() { wm.hidden = false; $('wakethr').value = f1(wakeThr()); renderWake(); setTimeout(function () { $('wakethr').focus(); }, 30); }
+  function closeWake() { wm.hidden = true; $('wakeinfo').focus(); }
+  function setWakeThr(v) {
+    if (!isFinite(v)) return;
+    v = Math.min(4, Math.max(0.2, Math.round(v * 10) / 10));
+    try { localStorage.setItem(WAKE_KEY, String(v)); } catch (e) {}
+    renderWake();
+  }
+  $('wakeinfo').addEventListener('click', openWake);
+  $('wakeclose').addEventListener('click', closeWake);
+  $('wakereset').addEventListener('click', function () { $('wakethr').value = f1(WAKE_DEF); setWakeThr(WAKE_DEF); });
+  $('wakethr').addEventListener('input', function () { var v = parseFloat(this.value); if (v >= 0.2 && v <= 4) setWakeThr(v); });
+  $('wakethr').addEventListener('change', function () { setWakeThr(parseFloat(this.value)); this.value = f1(wakeThr()); });
+  wm.addEventListener('click', function (e) { if (e.target === wm) closeWake(); });
+  document.addEventListener('keydown', function (e) { if (!wm.hidden && e.key === 'Escape') closeWake(); });
+
   /* ---------- BIS feedback ---------- */
   // Eleveld 2018 PD: BIS = 93 * (1 - Ce^g / (Ce^g + Ce50^g)), Ce50 = 3.08 * exp(-0.00635 * (age - 35)),
   // g = 1.89 at or below Ce50, 1.47 above.
