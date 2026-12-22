@@ -83,7 +83,7 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .casesbtn .chev { color: var(--ink2); transition: transform .15s; }
 .casesbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .crow { position: relative; padding: 10px 16px; border-top: 1px solid var(--line); }
-.crow:last-child { border-radius: 0 0 13px 13px; }
+.tagic { width: 15px; height: 15px; flex: none; vertical-align: -2px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .crow.act { background: var(--accent-soft); }
 .crow .rowtop { display: flex; align-items: flex-start; gap: 8px; }
 .crow .cmain { flex: 1; min-width: 0; }
@@ -1239,6 +1239,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     return (c.patient.sex === 'M' ? 'Male' : 'Female') + ', ' + c.patient.age + ' y<br>Started ' + dayPrefix(c.startMs) + clock(c.startMs) + ' (' + dur(Math.max(0, (Date.now() - c.startMs) / 60000)) + ' ago)';
   }
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  var TAGIC = '<svg class="tagic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>';
   function renderList() {
     var pending = CASES.indexOf(C) < 0 && C && !ui.resumePending;
     var total = CASES.length + (pending ? 1 : 0);
@@ -1254,12 +1255,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var ae = document.activeElement;
     if (ui.editTagId && ae && ae.className === 'ctaginp') return;   // do not rebuild under an input being typed in
     var rows = CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; }), h = '';
-    if (pending) h += '<div class="crow act"><div class="rowtop"><div class="cmain"><div class="tagline"><span class="ctagbtn' + (C.tag ? '' : ' none') + '">' + (C.tag ? esc(C.tag) : 'New case') + '</span><span class="badge">Setting up</span></div></div></div></div>';
+    if (pending) h += '<div class="crow act"><div class="rowtop"><div class="cmain"><div class="tagline"><span class="ctagbtn' + (C.tag ? '' : ' none') + '">' + TAGIC + (C.tag ? esc(C.tag) : 'New case') + '</span><span class="badge">Setting up</span></div></div></div></div>';
     rows.forEach(function (c) {
       var isAct = c === C && !pending, open = ui.menuId === c.id, editing = ui.editTagId === c.id;
       h += '<div class="crow' + (isAct ? ' act' : '') + '" data-id="' + c.id + '"><div class="rowtop"><div class="cmain"><div class="tagline">' +
         (editing ? '<input class="ctaginp" type="text" maxlength="40" placeholder="Tag (optional)" aria-label="Tag"><button type="button" class="ctagok" data-a="tagok" aria-label="Save tag">&#10003;</button>'
-          : '<button type="button" class="ctagbtn' + (c.tag ? '' : ' none') + '" data-a="tag" aria-label="Edit tag">' + (c.tag ? esc(c.tag) : 'No tag') + '</button>' + (isAct ? '<span class="badge">Open now</span>' : '')) +
+          : '<button type="button" class="ctagbtn' + (c.tag ? '' : ' none') + '" data-a="tag" aria-label="Edit tag">' + TAGIC + (c.tag ? esc(c.tag) : 'No tag') + '</button>' + (isAct ? '<span class="badge">Open now</span>' : '')) +
         '</div><button type="button" class="cinfo" data-a="open" aria-label="Open case">' + caseInfo(c) + '</button></div>' +
         '<button type="button" class="cdots" data-a="menu" aria-haspopup="menu" aria-expanded="' + open + '" aria-label="Case options">&#8943;</button></div>' +
         (open ? '<div class="cmenu" role="menu"><button type="button" role="menuitem" data-a="open">Open</button><button type="button" role="menuitem" data-a="tag">Edit tag</button><button type="button" role="menuitem" class="del" data-a="del">Delete</button></div>' : '') +
