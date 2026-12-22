@@ -92,14 +92,10 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .ctagbtn.none { color: var(--muted); font-weight: 400; }
 .crow .cinfo { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 2px 0 4px; color: var(--ink2); font: 400 14px var(--font-body); cursor: pointer; }
 .crow .badge { font-size: 12px; color: var(--accent); font-weight: 600; margin-left: 6px; }
-.cbtns { display: flex; gap: 6px; flex: none; }
-.crow .cdots, .crow .cdel { flex: none; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 10px; font: 700 18px var(--font-body); cursor: pointer; padding: 0; }
+.cbtns { display: flex; align-items: center; gap: 6px; flex: none; }
+.crow .cdel { flex: none; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 10px; font: 700 18px var(--font-body); cursor: pointer; padding: 0; }
 .ctaginp { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font: 500 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; }
 .ctagok { flex: none; width: 36px; height: 36px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: 700 18px var(--font-body); cursor: pointer; padding: 0; }
-.cmenu { position: fixed; z-index: 30; min-width: 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.25); padding: 4px; display: grid; }
-.cmenu button { text-align: left; background: none; border: 0; border-radius: 8px; padding: 10px 12px; min-height: 44px; font: 500 15px var(--font-body); color: var(--ink); cursor: pointer; }
-.cmenu button:hover, .cmenu button:active { background: var(--accent-soft); }
-.cmenu button.del { color: var(--err-ink); }
 .btn.danger-armed { background: var(--err-bg); color: var(--err-ink); border-color: var(--err-ink); }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -1255,23 +1251,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var rows = CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; }), h = '';
     if (pending) h += '<div class="crow act"><div class="rowtop"><div class="cmain"><div class="tagline"><span class="ctagbtn' + (C.tag ? '' : ' none') + '">' + TAGIC + (C.tag ? esc(C.tag) : 'New case') + '</span><span class="badge">Setting up</span></div></div></div></div>';
     rows.forEach(function (c) {
-      var isAct = c === C && !pending, open = ui.menuId === c.id, editing = ui.editTagId === c.id;
+      var isAct = c === C && !pending, editing = ui.editTagId === c.id;
       h += '<div class="crow' + (isAct ? ' act' : '') + '" data-id="' + c.id + '"><div class="rowtop"><div class="cmain"><div class="tagline">' +
         (editing ? '<input class="ctaginp" type="text" maxlength="40" placeholder="Tag (optional)" aria-label="Tag"><button type="button" class="ctagok" data-a="tagok" aria-label="Save tag">&#10003;</button>'
           : '<button type="button" class="ctagbtn' + (c.tag ? '' : ' none') + '" data-a="tag" aria-label="Edit tag">' + TAGIC + (c.tag ? esc(c.tag) : 'No tag') + '</button>' + (isAct ? '<span class="badge">Open now</span>' : '')) +
         '</div><button type="button" class="cinfo" data-a="open" aria-label="Open case">' + caseInfo(c) + '</button></div>' +
-        '<div class="cbtns"><button type="button" class="cdots" data-a="menu" aria-haspopup="menu" aria-expanded="' + open + '" aria-label="Case options">&#8943;</button>' +
-        '<button type="button" class="cdel" data-a="del" aria-label="Delete case">&#10005;</button></div></div>' +
-        (open ? '<div class="cmenu" role="menu"><button type="button" role="menuitem" data-a="open">Open</button><button type="button" role="menuitem" data-a="tag">Edit tag</button><button type="button" role="menuitem" data-a="copy">Copy</button></div>' : '') +
-        '</div>';
+        '<div class="cbtns"><button type="button" class="btn small" data-a="open">Open</button><button type="button" class="btn small" data-a="copy">Copy</button>' +
+        '<button type="button" class="cdel" data-a="del" aria-label="Delete case">&#10005;</button></div></div></div>';
     });
     $('caselist').innerHTML = h;
-    var mn = $('caselist').querySelector('.cmenu');
-    if (mn) {   // fixed so the scrolling list does not clip it
-      var br = mn.parentNode.querySelector('.cdots').getBoundingClientRect(), mh = mn.offsetHeight;
-      mn.style.right = Math.max(8, window.innerWidth - br.right) + 'px';
-      mn.style.top = (br.bottom + 4 + mh > window.innerHeight ? Math.max(8, br.top - 4 - mh) : br.bottom + 4) + 'px';
-    }
     if (ui.editTagId) {
       var inp = $('caselist').querySelector('.ctaginp'), c = CASES.filter(function (x) { return x.id === ui.editTagId; })[0];
       if (inp && c) {
@@ -1305,15 +1293,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     CASES = []; activeStored = null; ui.menuId = null; ui.editTagId = null; ui.listOpen = false; persist(); startFresh();
   });
   $('casesbtn').addEventListener('click', function () { ui.listOpen = !ui.listOpen; ui.menuId = null; renderList(); });
-  $('caselist').addEventListener('scroll', function () { if (ui.menuId) { ui.menuId = null; renderList(); } });
   $('caselist').addEventListener('mousedown', function (e) { if (e.target.closest('.ctagok')) e.preventDefault(); });
   $('caselist').addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b) return;
     var row = b.closest('.crow'), id = row && row.getAttribute('data-id'), a = b.getAttribute('data-a');
     if (!id) return;
     var c = CASES.filter(function (x) { return x.id === id; })[0];
-    if (a === 'menu') { ui.menuId = ui.menuId === id ? null : id; renderList(); }
-    else if (a === 'open') { ui.menuId = null; if (c === C && ui.committed) closeList(); else switchTo(id); }
+    if (a === 'open') { ui.menuId = null; if (c === C && ui.committed) closeList(); else switchTo(id); }
     else if (a === 'tag') { ui.menuId = null; ui.editTagId = id; renderList(); }
     else if (a === 'tagok') { var inp = row.querySelector('.ctaginp'); if (inp) inp.blur(); }
     else if (a === 'copy') { closeList(); if (c) openShare(c); }
@@ -1323,10 +1309,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   document.addEventListener('click', function (e) {
     var path = e.composedPath ? e.composedPath() : [];
     var inside = function (sel) { return path.some(function (n) { return n.matches && n.matches(sel); }); };
-    if (ui.menuId && !inside('.cmenu, .cdots')) { ui.menuId = null; renderList(); }
     if (ui.listOpen && !inside('#cases, #casesbtn')) closeList();
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (ui.menuId) { ui.menuId = null; renderList(); } else if (ui.listOpen && !ui.editTagId) closeList(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.listOpen && !ui.editTagId) closeList(); });
 
   /* ---------- tag ---------- */
   function showTag() {

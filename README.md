@@ -75,7 +75,7 @@ It is a progressive web app (PWA). After the first visit it loads without a conn
 
 ### Resumes after a refresh
 
-Cases are saved in your browser, and the app reopens the last one when you return. The **1 Case** / **2 Cases** button at the top right opens the case list, where **New case** starts another case alongside the current one. Each row shows the tag, sex, age and start time, with a menu to open, edit the tag or copy, and an X to delete. **Clear all** removes every case. Tap the tag on the current case's summary (or in the list) to name it. **Copy** shows a QR code and link that adds the case to another device's list. The copy is a snapshot and does not update.
+Cases are saved in your browser, and the app reopens the last one when you return. The **1 Case** / **2 Cases** button at the top right opens the case list, where **New case** starts another case alongside the current one. Each row shows the tag, sex, age and start time, with Open and Copy buttons and an X to delete. **Clear all** removes every case. Tap the tag on the current case's summary (or in the list) to name it. **Copy** shows a QR code and link that adds the case to another device's list. The copy is a snapshot and does not update.
 
 ---
 
