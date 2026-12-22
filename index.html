@@ -297,13 +297,15 @@ body { position: relative; }
 
   <section class="card" id="setup" hidden aria-labelledby="h-setup">
     <h2 id="h-setup">Mock patient and start time</h2>
-    <div class="field"><label for="tag">Tag <span class="unit">optional</span></label><input id="tag" type="text" maxlength="40" autocomplete="off"></div>
-    <div class="field">
-      <span class="lab" id="lab-sex">Sex</span>
-      <div class="seg" role="group" aria-labelledby="lab-sex" id="seg-sex">
-        <button type="button" data-v="M">Male</button>
-        <button type="button" data-v="F">Female</button>
+    <div class="row2">
+      <div class="field">
+        <span class="lab" id="lab-sex">Sex</span>
+        <div class="seg" role="group" aria-labelledby="lab-sex" id="seg-sex">
+          <button type="button" data-v="M">Male</button>
+          <button type="button" data-v="F">Female</button>
+        </div>
       </div>
+      <div class="field"><label for="tag">Tag <span class="unit">optional</span></label><input id="tag" type="text" maxlength="40" autocomplete="off"></div>
     </div>
     <div class="row3">
       <div class="field"><label for="age">Age <span class="unit">y</span></label><input id="age" type="number" inputmode="decimal" min="18" max="100" step="1"></div>
