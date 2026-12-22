@@ -79,7 +79,8 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .cases { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 15; margin: 0; box-shadow: 0 12px 32px rgba(0,0,0,0.28); }
 .caseshead { display: flex; justify-content: space-between; align-items: center; min-height: 46px; padding: 0 16px; font: 600 15px var(--font-body); }
-.caseshead .linkbtn { color: var(--err-ink); }
+.headbtns { display: flex; gap: 6px; }
+.btn.danger { color: var(--err-ink); }
 #caselist { max-height: min(60vh, 520px); overflow-y: auto; }
 .casesfoot { padding: 10px 16px; border-top: 1px solid var(--line); }
 .crow { position: relative; padding: 10px 16px; border-top: 1px solid var(--line); }
@@ -280,7 +281,7 @@ body { position: relative; }
     <button type="button" class="casetoggle" id="casesbtn" aria-expanded="false" aria-controls="cases"><span id="casesttl">1 Case</span><span class="chev" aria-hidden="true">&#9662;</span></button>
   </div>
   <section class="card cases" id="cases" hidden aria-label="Cases on this device">
-    <div class="caseshead"><span>Cases</span><button type="button" class="linkbtn" id="clearall" hidden>Clear all</button></div>
+    <div class="caseshead"><span>Cases</span><span class="headbtns"><button type="button" class="btn small" id="newtop">New case</button><button type="button" class="btn small danger" id="clearall" hidden>Clear all</button></span></div>
     <div id="caselist"></div>
     <div class="casesfoot"><button type="button" class="btn small" id="newfromlist">New case</button></div>
   </section>
@@ -1287,7 +1288,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } else persist();
     renderList();
   }
-  $('newfromlist').addEventListener('click', function () { closeList(); startFresh(); });
+  [$('newfromlist'), $('newtop')].forEach(function (b) { b.addEventListener('click', function () { closeList(); startFresh(); }); });
   $('clearall').addEventListener('click', function () {
     if (!CASES.length || !confirm('Delete all ' + CASES.length + ' case' + (CASES.length > 1 ? 's' : '') + '? This cannot be undone.')) return;
     CASES = []; activeStored = null; ui.menuId = null; ui.editTagId = null; ui.listOpen = false; persist(); startFresh();
