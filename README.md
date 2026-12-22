@@ -75,7 +75,7 @@ It is a progressive web app (PWA). After the first visit it loads without a conn
 
 ### Resumes after a refresh
 
-Cases are saved in your browser, and the app offers to continue the last one the next time you open the page. Tap **New case** to start another without losing the first. Once there are two or more, a **Cases** list appears at the top, showing each case's tag, sex, age and start time, with a menu to open, edit the tag or delete. The tag icon next to the title names the current case, and **Copy** shows a QR code and link that adds the case to another device's list. The copy is a snapshot and does not update.
+Cases are saved in your browser, and the app reopens the last one when you return. The **1 Case** / **2 Cases** button at the top right opens the case list, where **New case** starts another case alongside the current one. Each row shows the tag, sex, age and start time, with a menu to open, edit the tag or copy, and an X to delete. **Clear all** removes every case. Tap the tag on the current case's summary (or in the list) to name it. **Copy** shows a QR code and link that adds the case to another device's list. The copy is a snapshot and does not update.
 
 ---
 
@@ -85,7 +85,7 @@ Cases are saved in your browser, and the app offers to continue the last one the
 2. Pick a model: **Schnider**, **Marsh** or **Eleveld**. For Eleveld, say whether an opioid was given.
 3. Set the induction start time and an initial target effect-site concentration. The start time defaults to 15 minutes ago, and **Use now** sets it to the current time.
 4. Tap **Start case**. The suggested rate, chart and countdown appear.
-5. Change the target or log boluses as the case evolves. Tap **New case** to start a new mock patient.
+5. Change the target or log boluses as the case evolves. Open the case list and tap **New case** to start another mock patient.
 
 Accepted ranges: age 18 to 100 y, weight 30 to 250 kg, height 120 to 220 cm, target 0.5 to 10 mcg/mL. The app warns when a patient falls outside the range a model was built on, or when BMI is 35 or more.
 
