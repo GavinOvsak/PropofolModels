@@ -75,6 +75,21 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px; font: 500 15px var(--font-body); cursor: pointer; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.cases { padding: 0; overflow: hidden; }
+.casesbtn { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 16px; background: none; border: 0; color: var(--ink); font: 600 15px var(--font-body); cursor: pointer; }
+.casesbtn .chev { color: var(--ink2); transition: transform .15s; }
+.casesbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.crow { padding: 10px 16px; border-top: 1px solid var(--line); }
+.crow.act { background: var(--accent-soft); }
+.crow .rowtop { display: flex; align-items: center; gap: 8px; }
+.crow .cmain { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 4px 0; color: var(--ink); font: 400 14px var(--font-body); cursor: pointer; }
+.crow .ctag { display: block; font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow .ctag.none { color: var(--muted); font-weight: 400; }
+.crow .cinfo { display: block; color: var(--ink2); margin-top: 2px; }
+.crow .badge { font-size: 12px; color: var(--accent); font-weight: 600; margin-left: 6px; }
+.crow .cdots { flex: none; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 10px; font: 700 18px var(--font-body); cursor: pointer; padding: 0; }
+.crow .cacts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.crow .ctaginp { flex: 1; min-width: 0; height: 40px; padding: 0 10px; font: 500 15px var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; }
 .btn.danger-armed { background: var(--err-bg); color: var(--err-ink); border-color: var(--err-ink); }
 a { color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -265,6 +280,11 @@ body { position: relative; }
     <input id="tag" class="taginput" type="text" maxlength="40" placeholder="Tag (optional)" aria-label="Tag for this case" autocomplete="off" hidden>
   </div>
 
+  <section class="card cases" id="cases" hidden aria-label="Cases on this device">
+    <button type="button" class="casesbtn" id="casesbtn" aria-expanded="false" aria-controls="caselist"><span id="casesttl">Cases</span><span class="chev" aria-hidden="true">&#9662;</span></button>
+    <div id="caselist" hidden></div>
+  </section>
+
   <section class="card" id="resume" hidden aria-labelledby="h-resume">
     <h2 id="h-resume">Saved case found</h2>
     <p class="sum" id="resume-sum"></p>
@@ -279,7 +299,7 @@ body { position: relative; }
     <div class="sum" id="casesum"></div>
     <div class="actions">
       <button type="button" class="btn small" id="edit">Edit</button>
-      <button type="button" class="btn small" id="reset">Reset</button>
+      <button type="button" class="btn small" id="reset">New case</button>
       <button type="button" class="btn small" id="share" aria-haspopup="dialog" aria-label="Copy to another device" title="Copy to another device"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v0M14 20h0M17 20h4v1M21 17v0"/></svg>Copy</button>
     </div>
   </section>
@@ -317,7 +337,7 @@ body { position: relative; }
     <div class="msgs" id="ferr" aria-live="polite"></div>
     <div class="actions" style="margin-top: 8px">
       <button type="button" class="btn primary" id="done">Start case</button>
-      <button type="button" class="btn" id="reset2" hidden>Reset</button>
+      <button type="button" class="btn" id="reset2" hidden>New case</button>
     </div>
   </section>
 
@@ -738,7 +758,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
   function newCase() {
     var now = Math.floor(Date.now() / 60000) * 60000 - DEFAULT_START_OFFSET_MIN * 60000;  // default start is 15 min before now
-    return { patient: JSON.parse(JSON.stringify(DEFAULT_PT)), startMs: now, targets: [{ atMs: now, target: 3.5 }], boluses: [], infusions: [], bis: [], bisCue: 0 };
+    return { id: newId(), tag: '', patient: JSON.parse(JSON.stringify(DEFAULT_PT)), startMs: now, targets: [{ atMs: now, target: 3.5 }], boluses: [], infusions: [], bis: [], bisCue: 0 };
   }
   function validCase(o) {
     try {
@@ -748,9 +768,17 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         o.targets.every(function (t) { return isFinite(t.atMs) && t.target >= 0.5 && t.target <= 10; });
     } catch (e) { return false; }
   }
+  var CASES = [], activeStored = null, KEY2 = 'tciPropofolCases.v2';
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function persist() {
+    var inList = C && CASES.indexOf(C) >= 0;
+    if (inList) activeStored = C.id;
+    try { localStorage.setItem(KEY2, JSON.stringify({ v: 2, active: activeStored, cases: CASES })); } catch (e) { storeOk = false; $('storewarn').hidden = false; }
+  }
   function save() {
     if (!ui.committed) return;
-    try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { storeOk = false; $('storewarn').hidden = false; }
+    if (CASES.indexOf(C) < 0) CASES.push(C);
+    persist();
   }
   function clean(o) {
     if (!validCase(o)) return null;
@@ -759,13 +787,23 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     o.boluses = Array.isArray(o.boluses) ? o.boluses.filter(function (b) { return isFinite(b.atMs) && b.mg > 0 && b.mg <= 500; }) : [];
     o.infusions = Array.isArray(o.infusions) ? o.infusions.filter(function (b) { return isFinite(b.atMs) && b.rate >= 0 && b.rate <= 500; }) : [];
     o.tag = typeof o.tag === 'string' ? o.tag.slice(0, 40) : '';
+    o.id = typeof o.id === 'string' && /^[A-Za-z0-9]{3,40}$/.test(o.id) ? o.id : newId();
     delete o.sel; return o;
   }
-  function load() {
-    try { var s = localStorage.getItem(KEY); return s ? clean(JSON.parse(s)) : null; }
-    catch (e) { return null; }
+  // All saved cases, from the multi-case store or, the first time, the old single-case store.
+  function loadAll() {
+    try {
+      var s2 = localStorage.getItem(KEY2);
+      if (s2) {
+        var o = JSON.parse(s2), seen = {}, list = [];
+        (Array.isArray(o.cases) ? o.cases : []).forEach(function (c) { c = clean(c); if (c && !seen[c.id]) { seen[c.id] = 1; list.push(c); } });
+        return { cases: list, active: o.active };
+      }
+      var s1 = localStorage.getItem(KEY);
+      if (s1) { var c1 = clean(JSON.parse(s1)); if (c1) return { cases: [c1], active: c1.id, migrated: true }; }
+    } catch (e) {}
+    return { cases: [], active: null };
   }
-  function wipe() { try { localStorage.removeItem(KEY); } catch (e) {} }
   function curTarget() { return C.targets[C.targets.length - 1].target; }
   function targetAt(ms) {
     var r = C.targets[0].target;
@@ -891,6 +929,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     $('t0-field').hidden = ui.committed;
     $('done').textContent = ui.committed ? 'Done' : 'Start case';
     $('reset2').hidden = !ui.committed;
+    renderList();
   }
   function fillForm() {
     var P = C.patient;
@@ -1183,6 +1222,72 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   $('selnote').addEventListener('click', function (e) { if (e.target.id === 'selclear') { clearSel(); draw(); } });
 
   /* ---------- target ---------- */
+  /* ---------- list of cases ---------- */
+  ui.listOpen = false; ui.menuId = null; ui.editTagId = null;
+  function caseInfo(c) {
+    return (c.patient.sex === 'M' ? 'Male' : 'Female') + ', ' + c.patient.age + ' y<br>Started ' + dayPrefix(c.startMs) + clock(c.startMs) + ' (' + dur(Math.max(0, (Date.now() - c.startMs) / 60000)) + ' ago)';
+  }
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function renderList() {
+    var pending = CASES.indexOf(C) < 0 && C && !ui.resumePending;
+    var total = CASES.length + (pending ? 1 : 0);
+    $('cases').hidden = total < 2 || ui.resumePending;
+    if ($('cases').hidden) return;
+    $('casesttl').textContent = 'Cases (' + total + ')';
+    $('casesbtn').setAttribute('aria-expanded', String(ui.listOpen));
+    $('caselist').hidden = !ui.listOpen;
+    if (!ui.listOpen || ui.editTagId) return;
+    var rows = CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; }), h = '';
+    if (pending) h += '<div class="crow act"><div class="rowtop"><span class="cmain"><span class="ctag' + (C.tag ? '' : ' none') + '">' + (C.tag ? esc(C.tag) : 'New case') + '<span class="badge">Setting up</span></span></span></div></div>';
+    rows.forEach(function (c) {
+      var isAct = c === C && !pending, open = ui.menuId === c.id, editing = ui.editTagId === c.id;
+      h += '<div class="crow' + (isAct ? ' act' : '') + '" data-id="' + c.id + '"><div class="rowtop">' +
+        '<button type="button" class="cmain" data-a="open" aria-label="Open case"><span class="ctag' + (c.tag ? '' : ' none') + '">' + (c.tag ? esc(c.tag) : 'No tag') + (isAct ? '<span class="badge">Open now</span>' : '') + '</span><span class="cinfo">' + caseInfo(c) + '</span></button>' +
+        '<button type="button" class="cdots" data-a="menu" aria-label="Case options" aria-expanded="' + open + '">&#8943;</button></div>' +
+        (open ? '<div class="cacts"><button type="button" class="btn small" data-a="open">Open</button><button type="button" class="btn small" data-a="tag">Edit tag</button><button type="button" class="btn small" data-a="del">Delete</button></div>' : '') +
+        '</div>';
+    });
+    $('caselist').innerHTML = h;
+  }
+  function editRowTag(id) {
+    var row = $('caselist').querySelector('.crow[data-id="' + id + '"]'), c = CASES.filter(function (x) { return x.id === id; })[0];
+    if (!row || !c) return;
+    ui.editTagId = id;
+    var acts = row.querySelector('.cacts');
+    if (acts) acts.outerHTML = '<div class="cacts"><input class="ctaginp" type="text" maxlength="40" placeholder="Tag (optional)" aria-label="Tag"></div>';
+    var inp = row.querySelector('.ctaginp'); inp.value = c.tag || ''; inp.focus(); inp.select();
+    var done = false;
+    function fin(saveIt) {
+      if (done) return; done = true;
+      if (saveIt) { c.tag = inp.value.slice(0, 40); persist(); }
+      ui.editTagId = null; ui.menuId = null; renderList(); showTag();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); } });
+    inp.addEventListener('blur', function () { fin(true); });
+  }
+  function deleteCase(id) {
+    var c = CASES.filter(function (x) { return x.id === id; })[0];
+    if (!c || !confirm('Delete this case' + (c.tag ? ' (' + c.tag + ')' : '') + '? This cannot be undone.')) return;
+    var wasActive = c === C;
+    CASES.splice(CASES.indexOf(c), 1);
+    ui.menuId = null;
+    if (wasActive) {
+      var next = CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; })[0];
+      if (next) { persist(); switchTo(next.id); } else { activeStored = null; persist(); startFresh(); }
+    } else persist();
+    renderList();
+  }
+  $('casesbtn').addEventListener('click', function () { ui.listOpen = !ui.listOpen; ui.menuId = null; renderList(); });
+  $('caselist').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b) return;
+    var row = b.closest('.crow'), id = row && row.getAttribute('data-id'), a = b.getAttribute('data-a');
+    if (!id) return;
+    if (a === 'menu') { ui.menuId = ui.menuId === id ? null : id; renderList(); }
+    else if (a === 'open') { if (CASES.filter(function (x) { return x.id === id; })[0] === C && ui.committed) { ui.menuId = null; renderList(); } else switchTo(id); }
+    else if (a === 'tag') editRowTag(id);
+    else if (a === 'del') deleteCase(id);
+  });
+
   /* ---------- tag ---------- */
   function showTag() {
     var t = (C && C.tag) || '', inp = $('tag');
@@ -1191,6 +1296,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var open = !inp.hidden;
     $('tagchip').hidden = open || !t;
     document.querySelector('.top').classList.toggle('hastag', !!t);
+    renderList();
     $('tagchip').textContent = t;
   }
   function openTag() { var inp = $('tag'); inp.hidden = false; document.querySelector('.top').classList.add('tagging'); showTag(); inp.focus(); inp.select(); }
@@ -1248,11 +1354,13 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     decodeCase(m[1]).then(function (o) {
       o = clean(o);
       if (!o) throw 0;
-      if (ui.committed || ui.resumePending) {
-        if (!confirm('Replace the case on this device with the copied one?')) return;
-      }
-      C = o; ui.resumePending = false; ui.committed = true; ui.editing = false;
-      save(); fillForm(); showScreens(); render(); showTag();
+      var i = -1; CASES.forEach(function (c, k) { if (c.id === o.id) i = k; });
+      if (i >= 0) {
+        if (!confirm('This case is already on this device. Replace it with the copied version?')) return;
+        CASES[i] = o;
+      } else CASES.push(o);
+      C = o; ui.resumePending = false; ui.committed = true; ui.editing = false; ui.listOpen = true;
+      resetTransient(); persist(); fillForm(); showScreens(); render(); showTag();
     }).catch(function () { alert('That link could not be read. Copy it again from the other device.'); });
   }
 
@@ -1588,26 +1696,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     el.innerHTML = 'Next change in <span class="t">' + fmtCount(rem) + '</span>to <span class="to">' + nextChange.v + ' mcg/kg/min' + (nextChange.v === 0 ? ' (pause)' : '') + '</span> at ' + clock(nextChange.ms);
   }
   setInterval(tickCount, 1000);
-  // Reset needs a second tap within 4 seconds, from either Reset button
-  var armed = null, armedBtn = null;
-  function disarm() {
-    clearTimeout(armed); armed = null;
-    if (armedBtn) { armedBtn.textContent = 'Reset'; armedBtn.classList.remove('danger-armed'); armedBtn = null; }
-  }
-  function onReset(e) {
-    var b = e.currentTarget;
-    if (armedBtn === b) { disarm(); startFresh(); return; }
-    disarm(); armedBtn = b;
-    b.textContent = 'Tap again to clear'; b.classList.add('danger-armed');
-    armed = setTimeout(disarm, 4000);
-  }
-  $('reset').addEventListener('click', onReset);
-  $('reset2').addEventListener('click', onReset);
-  function startFresh() {
-    var keepTag = C && C.tag; wipe(); C = newCase(); C.tag = keepTag || ''; ui.committed = false; ui.editing = true; ui.resumePending = false;
+  // Starting a new case keeps the others in the list
+  $('reset').addEventListener('click', function () { startFresh(); });
+  $('reset2').addEventListener('click', function () { startFresh(); });
+  function resetTransient() {
     $('manual').value = ''; $('warn').innerHTML = ''; $('ferr').innerHTML = ''; if (em && !em.hidden) closeEntry();
-    clearSel();
-    fillForm(); showScreens();
+    bisManual = false; clearSel();
+  }
+  function startFresh() {
+    C = newCase(); ui.committed = false; ui.editing = true; ui.resumePending = false;
+    resetTransient(); fillForm(); showScreens(); showTag();
+  }
+  function switchTo(id) {
+    var c = CASES.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    C = c; ui.resumePending = false; ui.committed = true; ui.editing = false;
+    resetTransient(); fillForm(); persist(); showScreens(); render(); showTag();
   }
   $('r-continue').addEventListener('click', function () { ui.resumePending = false; ui.committed = true; ui.editing = false; showScreens(); render(); });
   $('r-change').addEventListener('click', function () { ui.resumePending = false; ui.committed = true; ui.editing = true; fillForm(); showScreens(); render(); });
@@ -1706,7 +1810,9 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   }
 
   /* ---------- boot ---------- */
-  var saved = load();
+  var st = loadAll(); CASES = st.cases; activeStored = st.active;
+  var saved = CASES.filter(function (c) { return c.id === st.active; })[0] || CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; })[0] || null;
+  if (st.migrated) { persist(); try { localStorage.removeItem(KEY); } catch (e) {} }
   if (saved) {
     C = saved; ui.resumePending = true; ui.committed = false; ui.editing = false;
     var elm = elapsedMin();

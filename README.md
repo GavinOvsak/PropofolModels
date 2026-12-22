@@ -75,7 +75,7 @@ It is a progressive web app (PWA). After the first visit it loads without a conn
 
 ### Resumes after a refresh
 
-The current case is saved in your browser, and the app offers to continue it the next time you open the page.
+Cases are saved in your browser, and the app offers to continue the last one the next time you open the page. Tap **New case** to start another without losing the first. Once there are two or more, a **Cases** list appears at the top, showing each case's tag, sex, age and start time, with a menu to open, edit the tag or delete. The tag icon next to the title names the current case, and **Copy** shows a QR code and link that adds the case to another device's list. The copy is a snapshot and does not update.
 
 ---
 
@@ -85,7 +85,7 @@ The current case is saved in your browser, and the app offers to continue it the
 2. Pick a model: **Schnider**, **Marsh** or **Eleveld**. For Eleveld, say whether an opioid was given.
 3. Set the induction start time and an initial target effect-site concentration. The start time defaults to 15 minutes ago, and **Use now** sets it to the current time.
 4. Tap **Start case**. The suggested rate, chart and countdown appear.
-5. Change the target or log boluses as the case evolves. Tap **Reset** (twice) to clear everything and start a new mock patient.
+5. Change the target or log boluses as the case evolves. Tap **New case** to start a new mock patient.
 
 Accepted ranges: age 18 to 100 y, weight 30 to 250 kg, height 120 to 220 cm, target 0.5 to 10 mcg/mL. The app warns when a patient falls outside the range a model was built on, or when BMI is 35 or more.
 
@@ -120,7 +120,7 @@ The Eleveld BIS estimate uses the published sigmoid pharmacodynamic model, with 
 ## Privacy and data
 
 - **No account needed.** Nothing is collected or sent anywhere.
-- **All data stays on your device.** The case is stored in your browser's local storage under the key `tciPropofolCase.v1`. Clearing site data erases it.
+- **All data stays on your device.** Cases are stored in your browser's local storage under the key `tciPropofolCases.v2` (an older single case under `tciPropofolCase.v1` is carried over automatically). Clearing site data erases it.
 - The page loads the IBM Plex fonts from Google Fonts. If that is blocked, it falls back to system fonts and works the same.
 
 ---
