@@ -83,10 +83,10 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .headbtns { display: flex; gap: 6px; }
 .btn.danger { color: var(--err-ink); }
 #caselist { max-height: min(60vh, 520px); overflow-y: auto; }
-.casesfoot { padding: 10px 16px; border-top: 1px solid var(--line); }
 .crow { position: relative; padding: 10px 16px; border-top: 1px solid var(--line); }
 .tagic { width: 15px; height: 15px; flex: none; vertical-align: -2px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .crow.act { background: var(--accent-soft); }
+.crow:last-child { border-radius: 0 0 13px 13px; }
 .crow .rowtop { display: flex; align-items: flex-start; gap: 8px; }
 .crow .cmain { flex: 1; min-width: 0; }
 .tagline { display: flex; align-items: center; gap: 6px; min-height: 32px; }
@@ -284,7 +284,6 @@ body { position: relative; }
   <section class="card cases" id="cases" hidden aria-label="Cases on this device">
     <div class="caseshead"><span>Cases</span><span class="headbtns"><button type="button" class="btn small" id="newtop">New case</button><button type="button" class="btn small danger" id="clearall" hidden>Clear all</button></span></div>
     <div id="caselist"></div>
-    <div class="casesfoot"><button type="button" class="btn small" id="newfromlist">New case</button></div>
   </section>
   </div>
 
@@ -1291,7 +1290,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } else persist();
     renderList();
   }
-  [$('newfromlist'), $('newtop')].forEach(function (b) { b.addEventListener('click', function () { closeList(); startFresh(); }); });
+  $('newtop').addEventListener('click', function () { closeList(); startFresh(); });
   $('clearall').addEventListener('click', function () {
     if (!CASES.length || !confirm('Delete all ' + CASES.length + ' case' + (CASES.length > 1 ? 's' : '') + '? This cannot be undone.')) return;
     CASES = []; activeStored = null; ui.menuId = null; ui.editTagId = null; ui.listOpen = false; persist(); startFresh();
