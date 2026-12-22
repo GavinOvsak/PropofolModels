@@ -76,7 +76,10 @@ h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: 0.04em
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .cases { padding: 0; }
-.casesbtn { width: 100%; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 16px; background: none; border: 0; color: var(--ink); font: 600 15px var(--font-body); cursor: pointer; }
+.caseshead { display: flex; align-items: center; padding-right: 16px; }
+.caseshead .linkbtn { flex: none; color: var(--err-ink); }
+.casesfoot { padding: 10px 16px; border-top: 1px solid var(--line); }
+.casesbtn { flex: 1; min-height: 48px; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 16px; background: none; border: 0; color: var(--ink); font: 600 15px var(--font-body); cursor: pointer; }
 .casesbtn .chev { color: var(--ink2); transition: transform .15s; }
 .casesbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .crow { position: relative; padding: 10px 16px; border-top: 1px solid var(--line); }
@@ -104,9 +107,6 @@ a { color: var(--accent); }
 .msgs { display: grid; gap: 8px; }
 .msgs:empty { display: none; }
 
-/* resume */
-#resume { border-color: var(--accent); border-width: 2px; }
-#resume .sum { font-size: 17px; margin: 0 0 12px; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* case bar */
@@ -287,18 +287,12 @@ body { position: relative; }
   </div>
 
   <section class="card cases" id="cases" hidden aria-label="Cases on this device">
-    <button type="button" class="casesbtn" id="casesbtn" aria-expanded="false" aria-controls="caselist"><span id="casesttl">Cases</span><span class="chev" aria-hidden="true">&#9662;</span></button>
-    <div id="caselist" hidden></div>
-  </section>
-
-  <section class="card" id="resume" hidden aria-labelledby="h-resume">
-    <h2 id="h-resume">Saved case found</h2>
-    <p class="sum" id="resume-sum"></p>
-    <div class="actions">
-      <button type="button" class="btn primary" id="r-continue">Same patient, continue</button>
-      <button type="button" class="btn" id="r-change">Change details</button>
-      <button type="button" class="btn" id="r-new">New patient</button>
+    <div class="caseshead">
+      <button type="button" class="casesbtn" id="casesbtn" aria-expanded="false" aria-controls="caselist"><span id="casesttl">Cases</span><span class="chev" aria-hidden="true">&#9662;</span></button>
+      <button type="button" class="linkbtn" id="clearall" hidden>Clear all</button>
     </div>
+    <div id="caselist" hidden></div>
+    <div class="casesfoot" id="casesfoot" hidden><button type="button" class="btn small" id="newfromlist">New case</button></div>
   </section>
 
   <section class="card casebar" id="casebar" hidden>
@@ -939,7 +933,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   /* ---------- screens ---------- */
   function showScreens() {
-    $('resume').hidden = !ui.resumePending;
     var show = !ui.resumePending;
     $('setup').hidden = !(show && ui.editing);
     $('casebar').hidden = !(show && ui.committed && !ui.editing);
@@ -996,7 +989,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (tooOld()) {
       $('main').hidden = true;
       $('casesum').innerHTML = '<b>' + ptText(C.patient) + '</b><br><span>Started ' + dayPrefix(C.startMs) + clock(C.startMs) + ', ' + dur(elapsedMin()) + ' ago</span>';
-      $('warn').innerHTML = '<div class="msg err">This case started more than ' + Math.floor((MAXMIN - 10) / 60) + ' hours ago, which is longer than the simulator models. Tap Edit to change the start time, or Reset to start a new case.</div>';
+      $('warn').innerHTML = '<div class="msg err">This case started more than ' + Math.floor((MAXMIN - 10) / 60) + ' hours ago, which is longer than the simulator models. Tap Edit to change the start time, or New case to start another.</div>';
       return;
     }
     if (!ui.resumePending) $('main').hidden = false;  // coming back from a too-old start time
@@ -1249,11 +1242,14 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function renderList() {
     var pending = CASES.indexOf(C) < 0 && C && !ui.resumePending;
     var total = CASES.length + (pending ? 1 : 0);
-    $('cases').hidden = total < 2 || ui.resumePending;
+    $('cases').hidden = !(total >= 2 || (ui.bootList && CASES.length >= 1)) || ui.resumePending;
+    $('reset').hidden = !$('cases').hidden && ui.listOpen;   // the list has its own New case button
     if ($('cases').hidden) return;
     $('casesttl').textContent = 'Cases (' + total + ')';
     $('casesbtn').setAttribute('aria-expanded', String(ui.listOpen));
     $('caselist').hidden = !ui.listOpen;
+    $('clearall').hidden = !ui.listOpen || !CASES.length;
+    $('casesfoot').hidden = !ui.listOpen;
     if (!ui.listOpen) return;
     var ae = document.activeElement;
     if (ui.editTagId && ae && ae.className === 'ctaginp') return;   // do not rebuild under an input being typed in
@@ -1296,6 +1292,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     } else persist();
     renderList();
   }
+  $('newfromlist').addEventListener('click', function () { if (ui.committed) askNew(); else startFresh(); });
+  $('clearall').addEventListener('click', function () {
+    if (!CASES.length || !confirm('Delete all ' + CASES.length + ' case' + (CASES.length > 1 ? 's' : '') + '? This cannot be undone.')) return;
+    CASES = []; activeStored = null; ui.menuId = null; ui.editTagId = null; persist(); startFresh();
+  });
   $('casesbtn').addEventListener('click', function () { ui.listOpen = !ui.listOpen; ui.menuId = null; renderList(); });
   $('caselist').addEventListener('mousedown', function (e) { if (e.target.closest('.ctagok')) e.preventDefault(); });
   $('caselist').addEventListener('click', function (e) {
@@ -1749,9 +1750,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     C = c; ui.resumePending = false; ui.committed = true; ui.editing = false;
     resetTransient(); fillForm(); persist(); showScreens(); render(); showTag();
   }
-  $('r-continue').addEventListener('click', function () { ui.resumePending = false; ui.committed = true; ui.editing = false; showScreens(); render(); });
-  $('r-change').addEventListener('click', function () { ui.resumePending = false; ui.committed = true; ui.editing = true; fillForm(); showScreens(); render(); });
-  $('r-new').addEventListener('click', startFresh);
   $('tminus').addEventListener('click', function () { setTarget(curTarget() - 0.5); });
   $('tplus').addEventListener('click', function () { setTarget(curTarget() + 0.5); });
   $('target').addEventListener('change', function () { setTarget(parseFloat($('target').value)); });
@@ -1850,11 +1848,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   var saved = CASES.filter(function (c) { return c.id === st.active; })[0] || CASES.slice().sort(function (a, b) { return b.startMs - a.startMs; })[0] || null;
   if (st.migrated) { persist(); try { localStorage.removeItem(KEY); } catch (e) {} }
   if (saved) {
-    C = saved; ui.resumePending = true; ui.committed = false; ui.editing = false;
-    var elm = elapsedMin();
-    $('resume-sum').innerHTML = '<b>' + ptText(C.patient) + '</b><br>Started ' + dayPrefix(C.startMs) + clock(C.startMs) + ' (' + dur(elm) + ' ago), target effect ' + f1(curTarget()) + ' mcg/mL.' + (C.boluses.length ? ' ' + C.boluses.length + ' bolus' + (C.boluses.length > 1 ? 'es' : '') + ' logged.' : '') + (C.infusions.length ? ' ' + C.infusions.length + ' infusion rate' + (C.infusions.length > 1 ? 's' : '') + ' logged.' : '');
-    fillForm();
-    var origContinue = ui.committed;
+    C = saved; ui.committed = true; ui.editing = false; ui.listOpen = true; ui.bootList = true;
+    fillForm(); showScreens(); render();
   } else {
     C = newCase(); fillForm();
   }
