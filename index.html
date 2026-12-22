@@ -440,9 +440,8 @@ body { position: relative; }
     <h2 id="h-wake">Minimum wake up</h2>
     <p id="wakenow"></p>
     <div class="wfield"><label for="wakethr">Wake up effect site</label><input id="wakethr" type="number" inputmode="decimal" min="0.2" max="4" step="0.1"><span class="unit">mcg/mL</span></div>
-    <p>How it is estimated: the simulator takes the modeled drug amounts in the blood, the two tissue compartments and the effect site right now, assumes the infusion stops this moment, and steps the model forward every 10 seconds. The time shown is when the effect site concentration first falls to the wake up value above. It already includes any rise still to come from drug that has not yet reached the effect site.</p>
-    <p>The threshold is an assumption. People usually wake at about 1.0 to 1.5 mcg/mL, which is lower than the concentration that put them under. Older patients, opioids and other sedatives can all change it. The default is 1.2.</p>
-    <p>This is a population model estimate for education, so it is a rough guide and not a prediction for a particular patient. It is the minimum time because waking also depends on stimulation and on pain control.</p>
+    <div id="wakechart"></div>
+    <p>Assumes the infusion stops now and runs the model forward. Most people wake at 1.0 to 1.5 mcg/mL, but age, opioids and other sedatives shift this. A rough population estimate, not a prediction for one patient.</p>
     <div class="actions"><button type="button" class="btn" id="wakereset">Reset to 1.2</button><button type="button" class="btn" id="wakeclose">Close</button></div>
   </div>
 </div>
@@ -1176,7 +1175,25 @@ var TCI = (function () {
     var t = wakeText();
     $('wake').innerHTML = t;
     $('wake').parentNode.hidden = !t;
-    if (!$('wakemodal').hidden) $('wakenow').innerHTML = t + ' (wake up at ' + f1(wakeThr()) + ' mcg/mL).';
+    if (!$('wakemodal').hidden) { $('wakenow').innerHTML = t; $('wakechart').innerHTML = wakeChart(); }
+  }
+  function wakeChart() {
+    if (!SER || !SER.now || !prof || !prof.D) return '';
+    var thr = wakeThr(), m = wakeMinutes(thr), x = SER.now.x.slice(), D = prof.D;
+    var T = Math.min(WAKE_MAXMIN, Math.max(10, m ? m * 1.4 : 60)), n = Math.round(T / TCI.DT), pts = [x[3]], i;
+    for (i = 0; i < n; i++) { x = TCI.mulv(D.Phi, x); pts.push(x[3]); }
+    var W = 360, H = 170, L = 34, R = 10, Tp = 10, B = 24, top = Math.max(pts[0], thr) * 1.1 || 1;
+    var X = function (t) { return L + t / T * (W - L - R); }, Y = function (v) { return Tp + (1 - v / top) * (H - Tp - B); };
+    var d = pts.map(function (v, k) { return (k ? 'L' : 'M') + X(k * TCI.DT).toFixed(1) + ' ' + Y(v).toFixed(1); }).join('');
+    var g = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--line)"/>' +
+      '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(thr) + '" y2="' + Y(thr) + '" stroke="var(--bolus)" stroke-dasharray="4 4"/>' +
+      '<text class="ax" x="' + (W - R) + '" y="' + (Y(thr) - 4) + '" text-anchor="end">wake ' + f1(thr) + '</text>' +
+      '<text class="ax" x="' + (L - 5) + '" y="' + (Y(top / 1.1) + 4) + '" text-anchor="end">' + f1(top / 1.1) + '</text>' +
+      '<text class="ax" x="' + (L - 5) + '" y="' + (Y(0) + 4) + '" text-anchor="end">0</text>' +
+      '<path d="' + d + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>';
+    if (m) g += '<circle cx="' + X(m) + '" cy="' + Y(thr) + '" r="4.5" fill="var(--bolus)"/>';
+    g += '<text class="ax" x="' + L + '" y="' + (H - 6) + '">now</text><text class="ax" x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end">+' + dur(T) + '</text>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Predicted effect site concentration after stopping now">' + g + '</svg><div class="d" style="font-size:12px;color:var(--muted)">Effect site (mcg/mL) if stopped now</div>';
   }
   var wm = $('wakemodal');
   function openWake() { wm.hidden = false; $('wakethr').value = f1(wakeThr()); renderWake(); setTimeout(function () { $('wakethr').focus(); }, 30); }
